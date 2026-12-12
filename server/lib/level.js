@@ -1,9 +1,9 @@
-// Mực nước từ RCWL-9610A: khoảng cách cảm biến → mặt nước (d), chiều cao cột nước (h),
+// Mực nước từ HC-SR04: khoảng cách cảm biến → mặt nước (d), chiều cao cột nước (h),
 // thể tích (v) và mức tăng/giảm so với 1, 15, 60 phút trước (theo mẫu thật, không làm mượt).
 import { isNum, round } from './stats.js';
 
 const WINDOWS_MIN = [1, 15, 60];
-const FLAT_MM = 2; // RCWL-9610A nhiễu khoảng ±2–3 mm: thay đổi nhỏ hơn coi như đứng yên
+const FLAT_MM = 2; // HC-SR04 nhiễu khoảng ±2–3 mm: thay đổi nhỏ hơn coi như đứng yên
 
 // Mẫu có mực nước gần nhất ở thời điểm `ts` (trong khoảng ±tolerance).
 function sampleNear(store, ts, toleranceMs) {

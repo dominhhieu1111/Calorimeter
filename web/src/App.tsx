@@ -2,6 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } fro
 import { ChatOrb, ChatPanel } from './components/assistant';
 import { CommandPalette, type Command } from './components/CommandPalette';
 import { ControlCard, StatusCard } from './components/control';
+import { ExperimentCard } from './components/experiment';
 import { LevelCard } from './components/level';
 import { RunCard } from './components/run';
 import { WifiCard } from './components/wifi';
@@ -197,6 +198,7 @@ export default function App() {
         return (
           <>
             <RunCard data={d} />
+            <ExperimentCard data={d} refresh={retry} />
             <HistoryCard data={d} range={range} onRange={setRange} />
             <EnergyCard energy={d.insights.energy} />
           </>

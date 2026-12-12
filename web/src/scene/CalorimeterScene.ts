@@ -261,7 +261,7 @@ export class CalorimeterScene {
     lid.position.y = top;
     g.add(lid);
 
-    // Cảm biến siêu âm RCWL-9610A trên giá đỡ
+    // Cảm biến siêu âm HC-SR04 trên giá đỡ
     const pcbY = sensorY + 1.25;
     const bracketMat = new THREE.MeshStandardMaterial({ color: '#6F6A60', metalness: 0.5, roughness: 0.4 });
     for (const x of [-hole - 0.6, hole + 0.6]) {

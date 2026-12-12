@@ -11,7 +11,7 @@ export type ViewId = 'tong-quan' | 'thi-nghiem' | 'muc-nuoc' | 'phan-tich';
 export const VIEWS: { id: ViewId; label: string; icon: IconName; hint: string }[] = [
   { id: 'tong-quan', label: 'Tổng quan', icon: 'cube', hint: 'Mô hình 3D, chỉ số, điều khiển PTC' },
   { id: 'thi-nghiem', label: 'Thí nghiệm', icon: 'bolt', hint: 'Khung thời gian, nhiệt lượng, biểu đồ' },
-  { id: 'muc-nuoc', label: 'Mực nước', icon: 'drop', hint: 'RCWL-9610A, thể tích, hiệu chuẩn' },
+  { id: 'muc-nuoc', label: 'Mực nước', icon: 'drop', hint: 'HC-SR04, thể tích, hiệu chuẩn' },
   { id: 'phan-tich', label: 'Phân tích AI', icon: 'trend', hint: 'Dự đoán nhiệt độ, bất thường' },
 ];
 

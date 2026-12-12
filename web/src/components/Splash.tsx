@@ -96,7 +96,7 @@ export function Splash({ data, failed, onEnter, auto = false }: { data: Dashboar
             <span key={k} aria-hidden="true" style={{ animationDelay: `${0.75 + k * 0.035}s` }}>{ch === ' ' ? ' ' : ch}</span>
           ))}
         </h1>
-        <p className="splash__sub">ESP32 · INA219 · DS18B20 · RCWL-9610A · AI dự đoán</p>
+        <p className="splash__sub">ESP32 · INA219 · DS18B20 · HC-SR04 · AI dự đoán</p>
 
         <div className="splash__progress" role="progressbar" aria-label="Đang tải" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)}>
           <span style={{ transform: `scaleX(${progress / 100})` }} />

@@ -22,7 +22,7 @@ export function nextRun(run, data, now) {
   return { ...run, t0: run.t0 ?? t, qe, onMs, lastTs: now, lastP: p, heater };
 }
 
-// manualG: khối lượng nước người dùng tự nhập (g), có thì dùng thay thể tích RCWL-9610A để tính Q thu, c đo.
+// manualG: khối lượng nước người dùng tự nhập (g), có thì dùng thay thể tích HC-SR04 để tính Q thu, c đo.
 export function mqttToSample(data, vessel, run, now, manualG = null) {
   const pct = isNum(data.level_pct) ? data.level_pct : null;
   const v = pct === null ? null : round((pct / 100) * vessel.capMl, 1);

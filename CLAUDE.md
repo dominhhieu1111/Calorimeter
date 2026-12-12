@@ -32,9 +32,9 @@ và **nhiệt dung riêng của nước**; theo dõi, điều khiển qua web/ap
 |---|---|---|
 | INA219 (shunt 0,1 Ω, I2C 0x40) | SDA GPIO17, SCL GPIO18 | VCC 3V3; đo tối đa ±3,2 A; nối tiếp trên đường dây đốt |
 | DS18B20 | DQ **GPIO7** | Điện trở 4,7 kΩ kéo DQ lên 3V3 |
-| RCWL-9610A (thay HC-SR04) | TRIG GPIO13, ECHO **GPIO12** | VCC **3V3** (không cấp 5 V), ECHO nối thẳng, không cần điện trở |
+| HC-SR04 (loại chạy 3,3 V) | TRIG GPIO13, ECHO **GPIO12** | VCC **3V3** (không cấp 5 V), ECHO nối thẳng, không cần điện trở |
 | Relay 1 kênh | IN **GPIO5** | Kích mức thấp, open-drain (`HEATER_ACTIVE_HIGH 0`, jumper **L**); DC+ 5 V |
-| Màn TFT ILI9341 2,4″ (SPI) | SCK 47, MOSI 39, CS 42, DC 40, RESET 41 | LED → 3V3; SDO để trống; **không dùng cảm ứng** (`TFT_TOUCH 0`, 5 chân T_* để trống) |
+| Màn TFT ILI9341 2,4″ (SPI) | SCK 47, MOSI 39, CS 42, DC 40, RESET 41 | VCC, LED → ray 3,3 V (LM2596 số 1); SDO để trống; **không dùng cảm ứng** (`TFT_TOUCH 0`, 5 chân T_* để trống) |
 | Nút BOOT | GPIO0 | Giữ 3 s: mở Wi-Fi cài đặt `BinhNuoc-XXXX`, trang 192.168.4.1 |
 
 Tránh chân: 0/45/46 (strapping), 19/20 (USB), 43/44 (UART nạp), 26–37 (flash/PSRAM), 38/48 (LED RGB),
@@ -42,16 +42,17 @@ Tránh chân: 0/45/46 (strapping), 19/20 (USB), 43/44 (UART nạp), 26–37 (fla
 
 **Nguồn và mạch dây đốt:**
 ```
-Nguồn tổ ong 12 V ─(cầu chì 5 A, nên có)─► Relay COM ─► NO ─► INA219 VIN+ ─► VIN− ─► PTC 12 V ─► nguồn V−
-Nguồn tổ ong ─► LM2596 số 2 (5,0–5,1 V) ─► chân 5V của ESP32, relay DC+
+Nguồn tổ ong 12 V ─► Relay COM ─► NO ─► INA219 VIN+ ─► VIN− ─► PTC 12 V ─► nguồn V−
+Nguồn tổ ong ─► LM2596 số 1 (3,3 V) ─► chân 3V3 của ESP32 (chân 5V để trống), màn TFT, INA219, DS18B20, HC-SR04
+Nguồn tổ ong ─► LM2596 số 2 (5,0 V) ─► chỉ relay DC+
 GND chung bắt buộc: V− nguồn tổ ong = GND ESP32 (thiếu thì INA219 báo U ≈ 1 V khi PTC tắt)
 ```
 - PTC 12 V 30 W loại tự giữ 80 °C, điện trở nguội khoảng 10 Ω (≈ 1,2 A ở 12 V); dòng tụt khi PTC nóng là bình thường.
   Bản PTC 220 V (~3 kΩ) không dùng được.
 - Mạch dây đốt không đi qua breadboard (dòng 1–3 A làm rơi áp, nóng lỗ cắm).
-- Ổn áp 3,3 V trên board ESP32 yếu: màn TFT (VCC + LED) lấy 3,3 V riêng: module AMS1117-3.3 từ ray 5 V, hoặc
-  **tạm** LM2596 số 1 chỉnh 3,3 V lấy từ V+/V− tổ ong (chưa có AMS1117). Chỉ chung GND, không nối vào 3V3 của
-  ESP32. Thêm tụ 470–1000 µF trên ray 5 V. Sơ đồ: `docs/so-do-dau-day.html` (bước 1c, 1c tạm).
+- Không có cầu chì (người dùng bỏ). Không dùng AMS1117. Chân 3V3 chỉ nhận một nguồn: cắm USB để nạp thì rút phích tổ
+  ong (USB + LM2596 cùng cấp 3,3 V làm LM2596 nóng, kêu). Chỉnh LM2596 số 1 đúng 3,3 V trước khi nối (> 3,6 V cháy ESP32).
+  Tụ 470–1000 µF giữa ray 3,3 V và GND sát chân 3V3. Sơ đồ: `docs/so-do-dau-day.html` (bước 1b, 1c).
 
 ## Firmware `binh_nuoc_mqtt`
 
@@ -67,13 +68,14 @@ GND chung bắt buộc: V− nguồn tổ ong = GND ESP32 (thiếu thì INA219 b
 - **An toàn:** nước ≥ 85 °C tắt PTC, chỉ bật lại khi < 80 °C; mất DS18B20 thì khoá PTC; mất MQTT > 60 s thì tắt;
   relay tắt mà còn dòng > 0,1 A → `relay_stuck`, bật mà < 50 mA → `no_current`; khởi động PTC luôn tắt.
 - **Wi-Fi:** tối đa 8 mạng nạp sẵn trong `secrets.h` (`WIFI_SSID`, `WIFI_SSID_2`…`_8`) + 5 mạng lưu bằng Wi-Fi cài
-  đặt (NVS); tự vào mạng đã biết có sóng mạnh nhất, đang có mạng vẫn quét mỗi 60 s và tự chuyển sang mạng mạnh hơn
-  ≥ 10 dB (không chuyển khi PTC bật mà sóng còn > −78 dBm, hoặc khi người dùng tự chọn mạng trên web).
+  đặt (NVS); tự vào mạng đã biết có sóng mạnh nhất; mạng vào không được (sai mật khẩu 10 phút, không thấy 1 phút,
+  quá giờ 2 phút) bị gác lại, thử mạng kế tiếp kể cả mạng không thấy trong lần quét. Đã có mạng thì giữ nguyên,
+  không tự chuyển; rớt mạng mới tìm lại (mạng vừa rớt gác 30 s).
 - **Màn:** không màn chào; vẽ từng khối vào bộ đệm rồi đẩy ra (chống nháy); chờ 300 ms trước khi khởi tạo màn và
   khởi tạo lại màn ở 0,4 s / 1,5 s / 3 s sau mỗi lần relay đổi trạng thái (chống trắng màn do nhiễu nguồn). Báo lỗi "Mat DS18B20
   (GPIO7)", ô "c do … J/kgK" (chỉ firmware độc lập tính được trên máy).
-- **RCWL-9610A:** mỗi lượt 3 lần đo lấy trung vị (cần 2 mẫu hợp lệ, hoặc 1 mẫu lệch số cũ ≤ 3 cm); mất tiếng vọng
-  < 5 s thì giữ số cũ. Không phát TRIG khi ECHO còn mức cao. Mỗi 10 s in `[RCWL9610] 10s: ping ok khong_len mat_vong
+- **HC-SR04:** mỗi lượt 3 lần đo lấy trung vị (cần 2 mẫu hợp lệ, hoặc 1 mẫu lệch số cũ ≤ 3 cm); mất tiếng vọng
+  < 5 s thì giữ số cũ. Không phát TRIG khi ECHO còn mức cao. Mỗi 10 s in `[HC-SR04] 10s: ping ok khong_len mat_vong
   ket_cao sai -> <chẩn đoán>` khi có lỗi.
 - **Log** ra UART0 (cổng UART/COM) qua `LOG_PORT`, kể cả khi bật "USB CDC On Boot". Serial **115200**.
 
@@ -136,8 +138,7 @@ nên chưa tính được c đo (chưa biết khối lượng nước).
 
 ## Việc còn dở / lỗi phần cứng đang gặp
 
-- Cảm biến mực nước: HC-SR04 không đo được, đã thay RCWL-9610A 3,3 V (GPIO14 hỏng, ECHO ở GPIO12); chưa xác nhận chạy
-  trong cả hệ thống.
+- Cảm biến mực nước: HC-SR04 loại chạy 3,3 V, ECHO nối thẳng GPIO12 (GPIO14 hỏng); chưa xác nhận chạy trong cả hệ thống.
 - Màn TFT chớp/tắt và INA219 mất I2C khi chạy nguồn tổ ong: nghi sụt nguồn 3,3 V/5 V, ray breadboard đứt giữa,
   thiếu GND chung → cấp 3,3 V riêng cho màn, thêm tụ, kiểm tra ESP32 có tự khởi động lại (log `[BOOT]` lặp).
 - Relay không kêu: kiểm tra DC+ 5 V, DC− GND, IN đúng GPIO5, jumper L.

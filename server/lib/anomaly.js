@@ -158,7 +158,7 @@ export function evaluateRules(samples, { now = Date.now(), mode = 'live' } = {})
     over_temp: ['critical', 'Thiết bị báo quá nhiệt', 'Nước ≥ 85 °C, ESP32 đã ngắt relay PTC.', 'Để nước nguội dưới 80 °C rồi mới bật lại.'],
     temp_sensor: ['warning', 'Thiết bị báo mất DS18B20', 'ESP32 không đọc được cảm biến nhiệt nên không cho bật PTC.', 'Kiểm tra GPIO7, điện trở 4,7 kΩ và dây nguồn DS18B20.'],
     ina219: ['warning', 'Thiết bị báo mất INA219', 'ESP32 không đọc được điện áp/dòng điện.', 'Kiểm tra dây SDA (GPIO17), SCL (GPIO18) và nguồn 3V3 của INA219.'],
-    level_sensor: ['info', 'Thiết bị báo mất RCWL-9610A', 'Không đo được mức nước.', 'Kiểm tra RCWL-9610A: VCC 3V3, TRIG → GPIO13, ECHO nối thẳng GPIO12.'],
+    level_sensor: ['info', 'Thiết bị báo mất HC-SR04', 'Không đo được mức nước.', 'Kiểm tra HC-SR04: VCC 3V3, TRIG → GPIO13, ECHO nối thẳng GPIO12.'],
     relay_stuck: ['critical', 'Relay không nhả', 'ESP32 đã tắt PTC nhưng INA219 vẫn đo được dòng qua PTC.', 'Ngắt nguồn PTC. Cấp VCC relay = 3V3 (rút jumper JD-VCC, JD-VCC = 5V), kiểm tra PTC nối vào NO chứ không phải NC.'],
     no_current: ['warning', 'PTC bật nhưng không có dòng', 'Relay không đóng, PTC hở mạch hoặc INA219 không nằm trên đường cấp cho PTC.', 'Nghe tiếng "tách" của relay, đo thông mạch COM–NO, kiểm tra dây VIN−→COM và NO→PTC(+).'],
   };

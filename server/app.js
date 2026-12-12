@@ -7,7 +7,7 @@ import { answerChat, currentModel } from './lib/chat.js';
 import { ApiError, badRequest, sendError, unauthorized } from './lib/errors.js';
 import { BridgeError, validateControl } from './lib/mqtt.js';
 import { rateLimit } from './lib/ratelimit.js';
-import { parseIntParam, validateChat, validateIngest, validateWater } from './lib/validate.js';
+import { parseIntParam, validateChat, validateExperiment, validateIngest, validateWater } from './lib/validate.js';
 
 const VERSION = '1.0.0';
 
@@ -208,7 +208,7 @@ export function createApp({ service, env = process.env, logger = console, distDi
     }
   });
 
-  // Khối lượng nước nhập tay (g): dùng thay RCWL-9610A để tính Q thu và c đo; g = null để dùng lại cảm biến.
+  // Khối lượng nước nhập tay (g): dùng thay HC-SR04 để tính Q thu và c đo; g = null để dùng lại cảm biến.
   const waterLimiter = rateLimit({ windowMs: 1000, max: 2 });
   api.post('/water', waterLimiter, express.json({ limit: '1kb' }), (req, res, next) => {
     try {
@@ -220,11 +220,29 @@ export function createApp({ service, env = process.env, logger = console, distDi
     }
   });
 
+  // Thí nghiệm cân bằng nhiệt / nhiệt nóng chảy của nước đá (lib/experiment.js).
+  const experimentLimiter = rateLimit({ windowMs: 1000, max: 2 });
+  api.post('/experiment', experimentLimiter, express.json({ limit: '1kb' }), (req, res, next) => {
+    try {
+      checkPin(req);
+      const { action, exp } = validateExperiment(req.body);
+      if (action === 'clear') {
+        service.clearExperiment();
+        return res.json({ ok: true, experiment: null });
+      }
+      const experiment = action === 'start' ? service.startExperiment(exp) : service.finishExperiment();
+      if (!experiment) throw new ApiError(409, 'no_temperature', 'Chưa có nhiệt độ từ thiết bị trong 10 giây qua, kiểm tra ESP32 và DS18B20.');
+      res.json({ ok: true, experiment });
+    } catch (err) {
+      next(err);
+    }
+  });
+
   const chatLimiter = rateLimit({ windowMs: 60000, max: Number(env.CHAT_RATE_PER_MIN || 20) });
   api.post('/chat', chatLimiter, express.json({ limit: '32kb' }), async (req, res, next) => {
     try {
       const messages = validateChat(req.body);
-      const ctx = { live: service.live(), insights: service.insights(), device: service.device(), run: service.runPoint() };
+      const ctx = { live: service.live(), insights: service.insights(), device: service.device(), run: service.runPoint(), experiment: service.experimentInfo() };
       const result = await answerChat(messages, ctx, { env, fetchImpl, logger });
       res.json(result);
     } catch (err) {

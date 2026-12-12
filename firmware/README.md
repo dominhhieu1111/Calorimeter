@@ -3,7 +3,7 @@
 | File | Vai trò |
 |---|---|
 | [`cloud_upload.h`](cloud_upload.h) | Thư viện gửi số liệu lên `/api/ingest`. Chép vào thư mục sketch của bạn. |
-| [`test_ina219_esp32/`](test_ina219_esp32/) | Sketch đầy đủ đã gắn sẵn `cloud_upload.h`: INA219, DS18B20, RCWL-9610A, màn TFT ILI9341, web 3D cục bộ. Mở thư mục này bằng Arduino IDE. |
+| [`test_ina219_esp32/`](test_ina219_esp32/) | Sketch đầy đủ đã gắn sẵn `cloud_upload.h`: INA219, DS18B20, HC-SR04, màn TFT ILI9341, web 3D cục bộ. Mở thư mục này bằng Arduino IDE. |
 
 ## 1. Vì sao ESP32 phải tự gửi lên?
 
@@ -24,9 +24,9 @@ ESP32 ──HTTPS POST /api/ingest (X-Device-Key)──> Render (Node.js) <─�
 | TFT ILI9341 SDI(MOSI) / SCK | GPIO39 / GPIO47 | LED → 3V3, SDO(MISO) để trống |
 | Cảm ứng T_* | để trống | Không dùng cảm ứng (`TFT_TOUCH 0` trong `tft_ui.h`) |
 | DS18B20 DQ | GPIO7 | Điện trở kéo lên 4.7 kΩ về 3V3 |
-| RCWL-9610A VCC / GND | **3V3** / GND | Không cấp 5 V |
-| RCWL-9610A TRIG | GPIO13 | |
-| RCWL-9610A ECHO | GPIO12 | Nối thẳng, không cần điện trở |
+| HC-SR04 VCC / GND | **3V3** / GND | Không cấp 5 V |
+| HC-SR04 TRIG | GPIO13 | |
+| HC-SR04 ECHO | GPIO12 | Nối thẳng, không cần điện trở |
 | Nút BOOT | GPIO0 | Nhấn để đổi trang màn TFT, giữ 1,5 s để reset |
 
 ```text

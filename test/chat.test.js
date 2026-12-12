@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { LOCAL_ENGINE_LABEL, answerChat, currentModel, detectIntent, guessModel, localReply, normalize, resolveProvider } from '../server/lib/chat.js';
+import { LOCAL_ENGINE_LABEL, answerChat, buildSystemPrompt, currentModel, detectIntent, guessModel, localReply, normalize, resolveProvider, trimToSentence } from '../server/lib/chat.js';
 
 const ctx = {
   live: { t: 52.34, t0: 25.1, u: 12.01, i: 3.998, p: 48.02, v: 1195, pct: 79.7, cw: 4740 },
@@ -29,6 +29,9 @@ test('phân loại ý định', () => {
     'Có bất thường nào không?': 'anomaly',
     'Nhiệt dung riêng đo được bao nhiêu?': 'efficiency',
     'ESP32 có online không?': 'connection',
+    'Vì sao c đo được thường lớn hơn 4180?': 'efficiency',
+    'Nhiệt nóng chảy của nước đá là bao nhiêu?': 'heatmix',
+    'Xác định nhiệt độ cân bằng thế nào?': 'heatmix',
     'Bạn làm được gì?': 'help',
     'Trong bình còn bao nhiêu nước?': 'level',
     'Lần đo này chạy được bao lâu?': 'run',
@@ -128,6 +131,30 @@ test('nhãn model theo model thật đã chọn khi model ưu tiên không còn'
   const r = await answerChat([{ role: 'user', content: 'Nhiệt độ?' }], ctx, { env, fetchImpl });
   assert.equal(r.engine, 'LLM (openai/gpt-oss-120b)');
   assert.equal(currentModel(env), 'openai/gpt-oss-120b');
+});
+
+test('LLM: đủ chỗ cho model suy luận, câu bị cắt thì bỏ phần dang dở', async () => {
+  const bodies = [];
+  const fetchImpl = async (url, init) => {
+    bodies.push(JSON.parse(init.body));
+    return { ok: true, json: async () => ({ choices: [{ finish_reason: 'length', message: { content: 'Vì nhiệt thất thoát ra vỏ bình. Nếu muốn giá trị gần chuẩn, cần hiệu' } }] }) };
+  };
+  const ask = (model) => answerChat([{ role: 'user', content: 'Vì sao?' }], ctx, { env: { AI_API_KEY: 'k', AI_MODEL: model }, fetchImpl });
+  assert.equal((await ask('openai/gpt-oss-120b')).reply, 'Vì nhiệt thất thoát ra vỏ bình.');
+  await ask('llama-x');
+  assert.ok(bodies[0].max_tokens >= 1000);
+  assert.equal(bodies[0].reasoning_effort, 'low');
+  assert.equal('reasoning_effort' in bodies[1], false); // model khác không nhận tham số này
+  assert.equal(trimToSentence('Nước đang 52.3 °C. Công suất là 48.0'), 'Nước đang 52.3 °C.');
+  assert.equal(trimToSentence('chưa có dấu câu nào'), 'chưa có dấu câu nào…');
+});
+
+test('lời nhắc LLM: có kiến thức về c đo, không lộ tên Wi-Fi và mã thiết bị', () => {
+  const p = buildSystemPrompt({ ...ctx, device: { ...ctx.device, wifi: { current: 'MangNhaToi', known: [{ ssid: 'MangNhaToi' }] } } });
+  assert.match(p, /LỚN hơn 4180.*vỏ bình/);
+  assert.match(p, /"c_do_J_kgK":4740/);
+  assert.doesNotMatch(p, /MangNhaToi|esp32-lab|"cw"|null/);
+  assert.match(buildSystemPrompt({ device: { mode: 'simulation' } }), /MÔ PHỎNG \(chưa có thiết bị/);
 });
 
 test('LLM lỗi: tự chuyển về trợ lý nội bộ', async () => {

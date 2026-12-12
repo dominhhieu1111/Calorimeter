@@ -35,9 +35,9 @@
 | Cảm ứng XPT2046 | T_CLK / T_DIN / T_DO / T_CS / T_IRQ | **để trống** | Không dùng cảm ứng (`TFT_TOUCH 0` trong `tft_ui.h`); bật/tắt PTC trên web/app |
 | DS18B20 | VDD / GND | 3V3 / GND | |
 | DS18B20 | DQ | **GPIO7** | Điện trở **4,7 kΩ** từ DQ lên 3V3 |
-| RCWL-9610A | VCC / GND | ESP32 **3V3** / GND | Không cấp 5 V: ECHO sẽ ra 5 V |
-| RCWL-9610A | TRIG | **GPIO13** | |
-| RCWL-9610A | ECHO | **GPIO12** | Nối thẳng, không cần điện trở |
+| HC-SR04 | VCC / GND | ESP32 **3V3** / GND | Không cấp 5 V: ECHO sẽ ra 5 V |
+| HC-SR04 | TRIG | **GPIO13** | |
+| HC-SR04 | ECHO | **GPIO12** | Nối thẳng, không cần điện trở |
 | Module relay 1 kênh (có jumper JD-VCC) | Rút jumper; VCC · JD-VCC · GND · IN | **3V3** · **5V** · GND · **GPIO5** | Optocoupler chạy 3,3 V, cuộn relay chạy 5 V |
 | Module relay 1 kênh (không có JD-VCC) | VCC · GND · IN | 5V · GND · **GPIO5** | Xem "bẫy 3,3 V" bên dưới |
 | Nguồn tổ ong 24 V | V+ / V− | LM2596 IN+ / IN− | **24 V DC, ≥ 3 A**. Cọc L, N, ⏚ là 220 V (xem cảnh báo) |
@@ -80,7 +80,7 @@
    INA219  VCC→3V3  GND→GND  SDA→GPIO17  SCL→GPIO18
    TFT     VCC→3V3  GND→GND  CS→GPIO42  DC→GPIO40  RESET→GPIO41  SDI→GPIO39  SCK→GPIO47  LED→3V3
    DS18B20 VDD→3V3  GND→GND  DQ→GPIO7  + 4,7 kΩ giữa DQ và 3V3
-   RCWL-9610A VCC→3V3  GND→GND  TRIG→GPIO13  ECHO→GPIO12
+   HC-SR04 VCC→3V3  GND→GND  TRIG→GPIO13  ECHO→GPIO12
 ```
 
 **Đọc số liệu:** INA219 đặt **sau** relay nên khi PTC TẮT, màn TFT và web hiện `U ≈ 0 V, I ≈ 0 A, P ≈ 0 W`. Khi BẬT, `U` phải khoảng 12 V. Nếu `U` chỉ khoảng 5 V thì VIN+ đang lấy nhầm đường 5V của ESP32, hoặc LM2596 chưa chỉnh lên 12 V. Nếu TẮT mà `U` vẫn còn vài volt thì PTC đang đấu vào NC thay vì NO.
@@ -100,7 +100,7 @@
 - **Chỉnh LM2596 ra 12,0 V bằng đồng hồ khi chưa nối tải.** Biến trở xuất xưởng có thể đang ở mức khác.
 - **Không có cầu chì:** phía sau LM2596 vẫn được bảo vệ nhờ mạch giới hạn dòng và tự ngắt khi quá nhiệt của LM2596. Đoạn từ nguồn tổ ong tới LM2596 thì không có gì bảo vệ, nên dùng nguồn tổ ong có bảo vệ quá dòng/ngắn mạch (loại thông dụng đều có) và đấu đúng cực. PTC và nước nóng gây bỏng: không chạm khi đang chạy.
 - **Thử relay trước khi nối PTC:** bấm Bật/Tắt trên web, nghe relay kêu "tách" và đo thông mạch COM–NO bằng đồng hồ.
-- **RCWL-9610A chỉ cấp 3,3 V:** ECHO ra bằng đúng VCC, GPIO ESP32-S3 không chịu 5 V.
+- **HC-SR04 chỉ cấp 3,3 V:** ECHO ra bằng đúng VCC, GPIO ESP32-S3 không chịu 5 V.
 - **Nối chung GND** giữa nguồn 12 V và ESP32. Không nối 12 V vào bất kỳ chân nào của ESP32.
 - INA219 với shunt 0,1 Ω (calibration `32V_2A`) đo tới **3,2 A**. Dòng lớn hơn thì phải đổi shunt và calibration.
 - Firmware **không thay thế** cầu chì nhiệt/rơ-le nhiệt phần cứng. Với thiết bị chạy không người trông, nên thêm một cầu chì nhiệt (thermal cutoff) nối tiếp PTC.
@@ -119,7 +119,7 @@
 
 ### Đổi Wi-Fi khi mang bình đi nơi khác (không cần nạp lại code)
 
-ESP32 biết mạng Wi-Fi theo **2 cách**, dùng được cùng lúc. Mỗi lần cần kết nối, nó quét xung quanh và vào **mạng đã biết có sóng mạnh nhất**. Đang có mạng, nó vẫn quét lại mỗi 60 s và tự chuyển sang mạng đã biết mạnh hơn ít nhất 10 dB (thấy trong 2 lần quét liên tiếp). Không tự chuyển khi PTC đang bật mà sóng còn trên −78 dBm, khi đang mở Wi-Fi cài đặt, hoặc khi bạn vừa tự chọn mạng trên web/app (giữ tới khi rớt mạng).
+ESP32 biết mạng Wi-Fi theo **2 cách**, dùng được cùng lúc. Mỗi lần cần kết nối, nó quét xung quanh và vào **mạng đã biết có sóng mạnh nhất**. Mạng vào không được (sai mật khẩu, không thấy mạng, quá 15 s) bị gác lại một lúc và nó thử ngay mạng đã biết kế tiếp. Đã vào được mạng thì giữ nguyên mạng đó, không tự chuyển; chỉ khi rớt mạng mới đi tìm lại, mạng vừa rớt được thử sau cùng.
 
 | Cách | Số mạng | Khi nào dùng |
 |---|---|---|
@@ -189,7 +189,7 @@ Thiết bị publish (QoS 0, retain) khi vào broker, sau mỗi lần quét và 
 - `cmd` lạ hoặc JSON sai thì bị bỏ qua và ghi log.
 - `on` bị từ chối khi nước ≥ 80 °C hoặc khi không đọc được DS18B20.
 - `set_target` (30–80 °C) đặt mốc tự ngắt, lưu vào flash. Gần tới mốc, thiết bị ngắt PTC **sớm hơn** một đoạn (tốc độ tăng × quán tính nhiệt tự học) để nước không nóng quá mốc, rồi tắt hẳn (`safety: "target"`), không tự đun lại. `value: null` = bỏ mốc. Nước đã tới mốc thì `on` bị từ chối với `at_target`.
-- `cal_empty`: bình **rỗng**, lưu khoảng cách cảm biến → đáy. `cal_full`: đã đổ **đúng 1,5 L**, lưu chiều cao cột nước ứng với 100 %. Lưu vào flash, mất điện không mất. Bấm trên web ở thẻ Điều khiển → "Hiệu chuẩn mực nước". Từ chối với `no_level` (RCWL-9610A chưa đo được) hoặc `too_low` (cột nước < 2 cm).
+- `cal_empty`: bình **rỗng**, lưu khoảng cách cảm biến → đáy. `cal_full`: đã đổ **đúng 1,5 L**, lưu chiều cao cột nước ứng với 100 %. Lưu vào flash, mất điện không mất. Bấm trên web ở thẻ Điều khiển → "Hiệu chuẩn mực nước". Từ chối với `no_level` (HC-SR04 chưa đo được) hoặc `too_low` (cột nước < 2 cm).
 - `wifi_scan`: quét lại sóng Wi-Fi rồi gửi lại danh sách. `wifi_connect`: chuyển sang một mạng **đã lưu** (bằng Wi-Fi cài đặt hoặc nạp sẵn trong `secrets.h`); lệnh chỉ mang tên mạng, mật khẩu nằm sẵn trên thiết bị. Thiết bị chờ 1,5 s để kịp gửi xác nhận, rồi thử mạng đó trước; không vào được thì quay về mạng mạnh nhất đã biết. Tên mạng lạ thì bỏ qua. Bấm trên web/app ở thẻ **Kết nối mạng**.
 - Khi mực nước đổi ≥ 0,5 %, thiết bị gửi bản tin ngay (tối đa 2 bản tin/giây) thay vì đợi nhịp 2 giây, nên web thấy nước dâng gần như tức thời.
 
@@ -262,7 +262,7 @@ Chạy thử không cần phần cứng: `npm run local-broker` và `npm run fak
 | 9 | Quá nhiệt | Đặt `TEMP_CUTOFF_C` thấp (ví dụ 35) để thử | PTC tắt ngay, web hiện "Quá nhiệt", lệnh `on` bị từ chối khi ≥ 80 °C |
 | 10 | Mất DS18B20 | Rút dây DQ | `temperature_c: null`, `error: temp_sensor`, PTC tắt sau 3 lần đọc lỗi |
 | 11 | Lệnh rác | Publish `{"cmd":"xyz"}` và `abc` lên `binh_nuoc/control` bằng MQTTX | Serial ghi "Bo qua", PTC không đổi |
-| 12 | RCWL-9610A mất sóng | Xem dòng `[RCWL9610] 10s: ping=… ok=…` in kèm `STAT` | `khong_len` nhiều: lỗi điện (VCC 3,3 V, GND chung, dây TRIG/ECHO). `mat_vong` nhiều: cảm biến không thấy mặt nước. `ket_cao` nhiều: rút nguồn cảm biến. Mất < 5 s thì giữ số cũ, chưa báo mất sóng |
+| 12 | HC-SR04 mất sóng | Xem dòng `[HC-SR04] 10s: ping=… ok=…` in kèm `STAT` | `khong_len` nhiều: lỗi điện (VCC 3,3 V, GND chung, dây TRIG/ECHO). `mat_vong` nhiều: cảm biến không thấy mặt nước. `ket_cao` nhiều: rút nguồn cảm biến. Mất < 5 s thì giữ số cũ, chưa báo mất sóng |
 
 ## 7. Các chỗ cần điền (`TODO:`)
 

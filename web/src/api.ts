@@ -46,11 +46,24 @@ export function sendControl(command: ControlCommand, pin: string | null) {
   });
 }
 
-// Khối lượng nước nhập tay (g); null = dùng lại RCWL-9610A.
+// Khối lượng nước nhập tay (g); null = dùng lại HC-SR04.
 export function setWaterMass(g: number | null, pin: string | null) {
   return request<{ ok: true; water: { manualG: number | null; sensorMl: number | null } }>('/api/water', {
     method: 'POST',
     body: JSON.stringify({ g }),
+    headers: pin ? { 'X-Control-PIN': pin } : {},
+  });
+}
+
+export type ExperimentCommand =
+  | { action: 'start'; type: 'mix'; m1: number; m2: number; t2: number; c2: number }
+  | { action: 'start'; type: 'ice'; m1: number; m2: number; t2: number }
+  | { action: 'finish' | 'clear' };
+
+export function sendExperiment(command: ExperimentCommand, pin: string | null) {
+  return request<{ ok: true }>('/api/experiment', {
+    method: 'POST',
+    body: JSON.stringify(command),
     headers: pin ? { 'X-Control-PIN': pin } : {},
   });
 }

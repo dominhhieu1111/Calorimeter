@@ -1,13 +1,14 @@
-zq// ============================================================================
+// ============================================================================
 //  wifi_setup.h — Nhớ tối đa 5 mạng Wi-Fi + trang cài Wi-Fi bằng điện thoại
 // ============================================================================
 //  • Mỗi lần cần kết nối: quét Wi-Fi xung quanh, thử các mạng ĐÃ NHỚ có mặt,
 //    mạng sóng mạnh nhất trước. Mạng trong secrets.h (WIFI_SSID) cũng được thử.
 //    Nhiều cục phát cùng tên: vào đúng cục phát mạnh nhất (theo BSSID).
-//  • Đang có mạng vẫn quét lại mỗi 60 s: mạng đã nhớ nào mạnh hơn mạng đang dùng ít nhất
-//    ROAM_MARGIN_DB trong 2 lần quét liên tiếp thì tự chuyển sang. Không tự chuyển khi
-//    PTC đang bật mà sóng còn dùng được (kẻo đứt số liệu giữa lần đo), khi đang mở trang cài đặt,
-//    hoặc khi người dùng tự chọn mạng trên web/app (giữ mạng đó tới khi rớt mạng).
+//  • Mạng vào không được (sai mật khẩu, không thấy mạng, quá giờ) bị gác lại một lúc và ESP thử ngay mạng
+//    kế tiếp, kể cả mạng đã biết mà lần quét không thấy (mạng ẩn, điểm phát điện thoại phát chập chờn).
+//    Hết mạng khác mới quay lại thử mạng đang bị gác.
+//  • Đã vào được mạng thì giữ nguyên mạng đó, không tự đi tìm mạng khác. Chỉ khi rớt mạng mới tìm lại:
+//    mạng vừa rớt bị gác 30 s để thử các mạng khác trước, hết mạng khác mới quay lại mạng cũ.
 //  • Không vào được mạng nào trong 30 s, hoặc giữ nút BOOT 3 s: ESP32 phát Wi-Fi
 //    cài đặt "BinhNuoc-XXXX" (tên + mật khẩu hiện trên màn TFT). Điện thoại kết nối
 //    vào sẽ tự mở trang cài đặt (hoặc mở http://192.168.4.1), chọn mạng, nhập mật
@@ -69,12 +70,10 @@ static const char *const kPresetNets[WIFI_PRESET_MAX][2] = {
 #define WIFI_PORTAL_AFTER_MS 30000        // offline 30 s → mở trang cài đặt
 #define WIFI_PORTAL_CLOSE_DELAY_MS 15000  // vào mạng xong → đóng trang sau 15 s
 #define WIFI_PORTAL_RETRY_MS 60000        // khi đang mở trang: thử lại mạng đã nhớ mỗi 60 s
-#define ROAM_SCAN_MS 60000                // đang có mạng: quét tìm mạng mạnh hơn mỗi 60 s
-#define ROAM_RECHECK_MS 10000             // thấy mạng mạnh hơn: quét lại sau 10 s cho chắc
-#define ROAM_MARGIN_DB 10                 // phải mạnh hơn ít nhất 10 dB mới chuyển (chống nhảy qua nhảy lại)
-#define ROAM_HITS 2                       // số lần quét liên tiếp cùng thấy
-#define ROAM_COOLDOWN_MS 300000           // vừa chuyển mạng xong: 5 phút sau mới xét tiếp
-#define ROAM_WEAK_DBM (-78)               // yếu hơn mức này thì chuyển cả khi PTC đang bật
+#define WIFI_BAD_PASS_MS 600000           // sai mật khẩu: gác lại 10 phút
+#define WIFI_BAD_MISSING_MS 60000         // không thấy mạng: gác lại 1 phút
+#define WIFI_BAD_TIMEOUT_MS 120000        // quá giờ không vào được: gác lại 2 phút
+#define WIFI_BAD_LOST_MS 30000            // đang dùng thì rớt mạng: gác 30 s để thử mạng khác trước
 #define PIN_SETUP_BUTTON 0                // nút BOOT trên bo ESP32-S3
 #define SETUP_BUTTON_HOLD_MS 3000
 
@@ -116,12 +115,47 @@ static bool wifiInfoDirty = true;  // danh sách Wi-Fi đổi (quét xong, vào 
 static uint32_t wifiInfoAtMs = 0;
 static char currentSsid[33] = "";
 static char portalMessage[160] = "";
-static bool wifiManualHold = false;    // người dùng tự chọn mạng: không tự chuyển cho tới khi rớt mạng
-static uint32_t roamScanAtMs = 0;      // lần quét tìm mạng mạnh hơn kế tiếp
-static char roamSsid[33] = "";         // mạng mạnh hơn thấy ở lần quét trước
-static uint8_t roamHits = 0;
+// Lý do rớt mạng gần nhất, do sự kiện Wi-Fi (task khác) ghi: mã lý do + băm tên mạng để biết là mạng nào.
+static std::atomic<uint32_t> g_wifiFailHash{0};
+static std::atomic<uint16_t> g_wifiFailReason{0};
+// Mạng tạm gác lại vì vừa vào không được.
+struct WifiBad {
+  char ssid[33];
+  uint32_t untilMs;
+};
+static WifiBad badNets[WIFI_KNOWN_MAX];
 
 static bool wifiIsUp() { return wifiState == WifiState::Up; }
+
+static uint32_t ssidHash(const char *s, size_t len) {
+  uint32_t h = 2166136261u;  // FNV-1a
+  for (size_t k = 0; k < len && s[k]; k++) h = (h ^ (uint8_t)s[k]) * 16777619u;
+  return h;
+}
+
+// Gọi từ sự kiện ARDUINO_EVENT_WIFI_STA_DISCONNECTED (task sự kiện Wi-Fi).
+static void noteWifiDisconnect(const uint8_t *ssid, uint8_t len, uint16_t reason) {
+  g_wifiFailHash = ssidHash((const char *)ssid, len);
+  g_wifiFailReason = reason;
+}
+
+static bool wifiIsBad(const char *ssid, uint32_t now) {
+  for (const WifiBad &b : badNets) if (b.ssid[0] && strcmp(b.ssid, ssid) == 0) return (int32_t)(b.untilMs - now) > 0;
+  return false;
+}
+
+static void markWifiBad(const char *ssid, uint32_t now, uint32_t forMs) {
+  WifiBad *slot = nullptr;
+  for (WifiBad &b : badNets) if (b.ssid[0] && strcmp(b.ssid, ssid) == 0) slot = &b;
+  for (WifiBad &b : badNets) if (!slot && (!b.ssid[0] || (int32_t)(b.untilMs - now) <= 0)) slot = &b;
+  if (!slot) slot = &badNets[0];
+  copyText(slot->ssid, sizeof(slot->ssid), ssid);
+  slot->untilMs = now + forMs;
+}
+
+static void clearWifiBad(const char *ssid) {
+  for (WifiBad &b : badNets) if (strcmp(b.ssid, ssid) == 0) b.ssid[0] = '\0';
+}
 static int32_t seenRssi(const char *ssid);  // định nghĩa ở phần "kết nối" bên dưới
 
 // ------------------------------------------------------------- lưu trữ (NVS)
@@ -322,7 +356,6 @@ static void handleSave() {
     return redirectHome();
   }
   copyText(forceSsid, sizeof(forceSsid), ssid.c_str());
-  wifiManualHold = true;
   snprintf(portalMessage, sizeof(portalMessage), visible
            ? "Đã lưu \"%s\". Đang kết nối, xem màn TFT để biết kết quả."
            : "Đã lưu \"%s\". Không thấy mạng này quanh đây, vẫn thử kết nối (có thể là mạng ẩn).", ssid.c_str());
@@ -463,21 +496,28 @@ static void buildCandidates() {
     copyText(known[nk].pass, sizeof(known[nk].pass), kPresetNets[k][1]);
     nk++;
   }
-  // Chọn lần lượt mạng có sóng mạnh nhất trong số mạng đã biết đang có mặt.
+  // Thứ tự thử: (1) mạng thấy sóng, chưa bị gác, mạnh trước; (2) mạng đã biết mà lần quét không thấy
+  // (mạng ẩn, điểm phát chập chờn); (3) cuối cùng mới tới mạng đang bị gác, phòng khi đã sửa mật khẩu.
+  const uint32_t now = millis();
   bool used[WIFI_KNOWN_MAX] = {false};
-  for (;;) {
-    int best = -1;
-    int32_t bestRssi = INT32_MIN;
-    for (uint8_t k = 0; k < nk; k++) {
-      const int32_t r = seenRssi(known[k].ssid);
-      if (!used[k] && r != INT32_MIN && r > bestRssi) {
-        best = k;
-        bestRssi = r;
+  for (uint8_t tier = 0; tier < 3; tier++) {
+    for (;;) {
+      int best = -1;
+      int32_t bestRssi = INT32_MIN;
+      for (uint8_t k = 0; k < nk; k++) {
+        if (used[k]) continue;
+        const int32_t r = seenRssi(known[k].ssid);
+        const bool bad = wifiIsBad(known[k].ssid, now);
+        const bool fits = tier == 0 ? (!bad && r != INT32_MIN) : tier == 1 ? (!bad && r == INT32_MIN) : bad;
+        if (fits && (best < 0 || r > bestRssi)) {
+          best = k;
+          bestRssi = r;
+        }
       }
+      if (best < 0) break;
+      used[best] = true;
+      addCandidate(known[best].ssid, known[best].pass);
     }
-    if (best < 0) break;
-    used[best] = true;
-    addCandidate(known[best].ssid, known[best].pass);
   }
 }
 
@@ -512,7 +552,6 @@ static void serviceWifiCommand(uint32_t now) {
   if (wifiSwitchAtMs && (int32_t)(now - wifiSwitchAtMs) >= 0) {
     wifiSwitchAtMs = 0;
     LOGI("WIFI", "Chuyen sang \"%s\" theo yeu cau tu web/app", switchSsid);
-    wifiManualHold = true;
     copyText(forceSsid, sizeof(forceSsid), switchSsid);
     if (scanListOnly) {
       WiFi.scanDelete();
@@ -538,46 +577,12 @@ static void beginCandidate(uint32_t now) {
   WiFi.setTxPower(wifiTxPower);  // core có thể đặt lại công suất khi begin()
   copyText(currentSsid, sizeof(currentSsid), c.ssid);
   wifiAttemptStartMs = now;
+  g_wifiFailReason = 0;  // chỉ xét lý do rớt mạng của lần thử này
   wifiState = WifiState::Connecting;
-}
-
-// Bây giờ có nên tự chuyển mạng không.
-static bool roamAllowed() {
-  if (wifiManualHold || wifiSwitchAtMs || g_portalActive.load()) return false;
-  return !heaterEnabled || WiFi.RSSI() < ROAM_WEAK_DBM;
-}
-
-// Gọi sau mỗi lần quét xong khi đang có mạng: mạng đã nhớ nào mạnh hơn hẳn thì chuyển sang.
-static void considerRoam(uint32_t now) {
-  const WifiSeen *best = nullptr;  // seenNets đã xếp mạnh trước
-  for (uint8_t k = 0; k < seenCount && !best; k++) if (wifiIsKnown(seenNets[k].ssid)) best = &seenNets[k];
-  const int32_t current = WiFi.RSSI();
-  if (!best || !roamAllowed() || memcmp(best->bssid, WiFi.BSSID(), 6) == 0 || best->rssi < current + ROAM_MARGIN_DB) {
-    roamHits = 0;
-    return;
-  }
-  if (strcmp(best->ssid, roamSsid) != 0) {
-    copyText(roamSsid, sizeof(roamSsid), best->ssid);
-    roamHits = 0;
-  }
-  if (++roamHits < ROAM_HITS) {
-    roamScanAtMs = now + ROAM_RECHECK_MS;
-    return;
-  }
-  LOGI("WIFI", "Mang \"%s\" manh hon (%d dBm, dang dung \"%s\" %d dBm): tu chuyen sang", best->ssid, (int)best->rssi, currentSsid, (int)current);
-  roamHits = 0;
-  roamScanAtMs = now + ROAM_COOLDOWN_MS;
-  mqtt.disconnect();  // báo broker đàng hoàng trong lúc còn mạng
-  WiFi.disconnect(false, false, 1000);  // chờ ngắt hẳn, kẻo status() còn báo "đã nối" của mạng cũ
-  g_wifiUp = false;
-  wifiOfflineSinceMs = now;
-  buildCandidates();    // mạnh nhất trước; không vào được thì thử mạng kế tiếp, kể cả mạng đang dùng
-  beginCandidate(now);
 }
 
 // Hết lượt thử: chờ backoff; offline quá 30 s thì mở trang cài đặt.
 static void failRound(uint32_t now) {
-  wifiManualHold = false;
   wifiBackoffMs = nextBackoff(wifiBackoffMs, WIFI_BACKOFF_MIN_MS);
   if (g_portalActive.load() && wifiBackoffMs < WIFI_PORTAL_RETRY_MS) wifiBackoffMs = WIFI_PORTAL_RETRY_MS;
   wifiNextAttemptMs = now + wifiBackoffMs;
@@ -673,9 +678,7 @@ static void wifiMaintain(uint32_t now) {
       if (WiFi.status() == WL_CONNECTED) {
         wifiState = WifiState::Up;
         wifiBackoffMs = 0;
-        roamHits = 0;
-        if (candIdx != 0) wifiManualHold = false;  // mạng người dùng chọn không vào được, đang dùng mạng khác
-        if ((int32_t)(roamScanAtMs - now) < (int32_t)ROAM_SCAN_MS) roamScanAtMs = now + ROAM_SCAN_MS;
+        clearWifiBad(currentSsid);
         g_wifiUp = true;
         wifiInfoDirty = true;
         LOGI("WIFI", "Da ket noi \"%s\", IP %s, RSSI %d dBm", currentSsid, WiFi.localIP().toString().c_str(), WiFi.RSSI());
@@ -685,8 +688,25 @@ static void wifiMaintain(uint32_t now) {
         }
         return;
       }
-      if (now - wifiAttemptStartMs > WIFI_CONNECT_TIMEOUT_MS) {
-        LOGI("WIFI", "\"%s\" khong vao duoc (status %d)", currentSsid, (int)WiFi.status());
+      {
+        // Sự kiện Wi-Fi báo rõ lý do thì chuyển mạng ngay, không chờ hết 15 s.
+        const uint16_t reason = g_wifiFailReason.load();
+        const bool mine = reason != 0 && g_wifiFailHash.load() == ssidHash(currentSsid, sizeof(currentSsid));
+        const bool wrongPass = mine && (reason == WIFI_REASON_AUTH_FAIL || reason == WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT ||
+                                        reason == WIFI_REASON_HANDSHAKE_TIMEOUT);
+        const bool missing = mine && (reason == WIFI_REASON_NO_AP_FOUND || reason == WIFI_REASON_NO_AP_FOUND_W_COMPATIBLE_SECURITY);
+        const bool timedOut = now - wifiAttemptStartMs > WIFI_CONNECT_TIMEOUT_MS;
+        if (!wrongPass && !missing && !timedOut) return;
+        if (wrongPass) {
+          markWifiBad(currentSsid, now, WIFI_BAD_PASS_MS);
+          LOGI("WIFI", "\"%s\" sai mat khau hoac sai kieu bao mat (ma %u): tam bo qua 10 phut, thu mang khac", currentSsid, reason);
+        } else if (missing) {
+          markWifiBad(currentSsid, now, WIFI_BAD_MISSING_MS);
+          LOGI("WIFI", "Khong thay \"%s\" (ma %u): thu mang khac", currentSsid, reason);
+        } else {
+          markWifiBad(currentSsid, now, WIFI_BAD_TIMEOUT_MS);
+          LOGI("WIFI", "\"%s\" khong vao duoc sau 15 s (status %d): tam bo qua 2 phut, thu mang khac", currentSsid, (int)WiFi.status());
+        }
         if (g_portalActive.load()) snprintf(portalMessage, sizeof(portalMessage), "Không vào được \"%s\": kiểm tra lại mật khẩu.", currentSsid);
         if (++candIdx < candCount) beginCandidate(now);
         else {
@@ -703,20 +723,14 @@ static void wifiMaintain(uint32_t now) {
         WiFi.scanDelete();
         scanListOnly = false;
         wifiInfoDirty = true;
-        if (n > 0 && WiFi.status() == WL_CONNECTED) considerRoam(now);
-        if (wifiState != WifiState::Up) return;  // vừa quyết định chuyển mạng
       }
       if (WiFi.status() == WL_CONNECTED) {
-        g_rssi = WiFi.RSSI();
-        if (!scanListOnly && (int32_t)(now - roamScanAtMs) >= 0) {
-          roamScanAtMs = now + ROAM_SCAN_MS;
-          if (roamAllowed() && WiFi.scanNetworks(true, false) != WIFI_SCAN_FAILED) scanListOnly = true;
-        }
+        g_rssi = WiFi.RSSI();  // đang có mạng: giữ nguyên, không đi tìm mạng khác
         return;
       }
-      LOGI("WIFI", "Mat ket noi \"%s\" (status %d)", currentSsid, (int)WiFi.status());
+      LOGI("WIFI", "Mat ket noi \"%s\" (status %d): tim mang khac", currentSsid, (int)WiFi.status());
+      markWifiBad(currentSsid, now, WIFI_BAD_LOST_MS);
       g_wifiUp = false;
-      wifiManualHold = false;  // rớt mạng: quay về chọn mạng mạnh nhất
       scanListOnly = false;
       wifiOfflineSinceMs = now;
       wifiBackoffMs = WIFI_BACKOFF_MIN_MS;

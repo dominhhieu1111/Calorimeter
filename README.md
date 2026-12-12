@@ -1,6 +1,6 @@
 # AI Dashboard – Bình nhiệt lượng kế thông minh
 
-Dashboard 3D tiếng Việt cho bình nhiệt lượng kế dùng **ESP32 + INA219 + DS18B20 + RCWL-9610A**:
+Dashboard 3D tiếng Việt cho bình nhiệt lượng kế dùng **ESP32 + INA219 + DS18B20 + HC-SR04**:
 
 - Số liệu realtime: ESP32 tự đẩy lên cloud, trang web tự cập nhật mỗi 3 giây.
 - Mô hình 3D (Three.js) đổi theo số liệu thật.
@@ -65,7 +65,7 @@ ESP32 nằm sau NAT của router WiFi nên **không ai gọi vào ESP32 được
 |---|---|
 | INA219 + OLED SDA / SCL | GPIO17 / GPIO18 (I2C dùng chung), VCC 3V3 |
 | DS18B20 DQ | GPIO7, điện trở kéo lên 4.7 kΩ về 3V3 |
-| RCWL-9610A TRIG / ECHO | GPIO13 / GPIO12 (nối thẳng), VCC **3V3** (không cấp 5V) |
+| HC-SR04 TRIG / ECHO | GPIO13 / GPIO12 (nối thẳng), VCC **3V3** (không cấp 5V) |
 | INA219 VIN+ / VIN− | Nguồn + → VIN+ → VIN− → dây đốt; nối chung GND nguồn với ESP32 |
 
 Chi tiết và hình minh hoạ: [`firmware/README.md`](firmware/README.md).
@@ -115,7 +115,7 @@ Mọi lỗi có dạng `{ "error": { "code": "...", "message": "..." } }`. Mã H
 | GET | `/api/insights` | `{ regression, anomalies, energy }` |
 | POST | `/api/ingest` | Header `X-Device-Key`. Body JSON ≤ 8 KB. Giới hạn 30 lần/phút |
 | POST | `/api/control` | Header `X-Control-PIN`. Body `{"cmd":"on"\|"off"}` hoặc `{"cmd":"set_target","value":30–80\|null}`. Trả `202 {ok, id}` khi broker đã nhận lệnh. Thiết bị xác nhận qua `meta.control.lastAck` của `/api/dashboard`. Giới hạn 1 lệnh/giây; sai PIN 10 lần trong 15 phút thì bị khoá. Lỗi: 400, 401, 409 (thiết bị offline; hoặc `missing_inputs`: `on` khi chưa đủ khối lượng nước nhập tay, nhiệt độ, U/I), 429, 503 (chưa có MQTT/mất broker), 504 |
-| POST | `/api/water` | Header `X-Control-PIN` (như `/api/control`). Body `{"g":50–5000}` để nhập tay khối lượng nước (gam), dùng thay thể tích RCWL-9610A khi tính Q thu và nhiệt dung riêng, **bắt buộc có trước khi bật PTC**; `{"g":null}` để xoá. Lưu trong `data/settings.json`. Trả `200 {ok, water:{manualG, sensorMl}}`. Lỗi: 400, 401, 422, 429 |
+| POST | `/api/water` | Header `X-Control-PIN` (như `/api/control`). Body `{"g":50–5000}` để nhập tay khối lượng nước (gam), dùng thay thể tích HC-SR04 khi tính Q thu và nhiệt dung riêng, **bắt buộc có trước khi bật PTC**; `{"g":null}` để xoá. Lưu trong `data/settings.json`. Trả `200 {ok, water:{manualG, sensorMl}}`. Lỗi: 400, 401, 422, 429 |
 | POST | `/api/chat` | `{ messages: [{ role, content }] }` → `{ reply, suggestions, mode, engine }`. Giới hạn 20 lần/phút |
 
 Các trường của `/api/ingest`: `deviceId`, `t`, `t0`, `u`, `i`, `p`, `v`, `h`, `d`, `pct`, `qe`, `qw`, `cw`, `sec`, `slope`, `r2`, `rssi`, `uptime`, `cap`, `area`, `dEmpty`. Mỗi trường được kiểm tra là số hữu hạn và nằm trong dải vật lý hợp lý (xem `server/lib/validate.js`). Mẫu phải có ít nhất một trong các trường `t`, `u`, `p`.

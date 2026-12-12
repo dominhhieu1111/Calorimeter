@@ -1,10 +1,11 @@
 // ============================================================================
 //  BÌNH NHIỆT LƯỢNG KẾ THÔNG MINH — ESP32-S3 → MQTT (EMQX Serverless, TLS 8883)
 // ============================================================================
-//  Phần cứng : INA219 (I2C: SDA 17, SCL 18), DS18B20 (GPIO7), RCWL-9610A (VCC 3V3, TRIG 13,
+//  Phần cứng : INA219 (I2C: SDA 17, SCL 18), DS18B20 (GPIO7), HC-SR04 (VCC 3V3, TRIG 13,
 //              ECHO 12 nối thẳng), PTC 12 V qua module relay (GPIO5), màn TFT ILI9341 2.4"/2.8"
 //              240x320 SPI (SCK 47, MOSI 39, CS 42, DC 40, RST 41) — sơ đồ trong tft_ui.h.
-//              Màn lấy 3,3 V riêng (AMS1117, hoặc tạm LM2596 số 1 chỉnh 3,3 V), không lấy 3V3 của ESP32.
+//              Nguồn: LM2596 số 1 chỉnh 3,3 V cấp thẳng vào chân 3V3 (nuôi ESP32, màn, cảm biến);
+//              LM2596 số 2 chỉnh 5 V chỉ nuôi relay; chân 5V của ESP32 để trống.
 //              GPIO4, GPIO6 và GPIO14 đã hỏng: để trống.
 //  Phiên bản : ESP32 Arduino core >= 3.0, PubSubClient >= 2.8, ArduinoJson >= 7,
 //              Adafruit INA219 >= 1.2, DallasTemperature >= 3.9, Adafruit GFX >= 1.11,
@@ -64,7 +65,7 @@
 #define PIN_I2C_SCL 18
 #define PIN_DS18B20 7  // GPIO6 đã hỏng
 #define PIN_US_TRIG 13
-// RCWL-9610A (chế độ GPIO, dùng như HC-SR04) cấp VCC 3V3: ECHO ra đúng 3,3 V nên nối thẳng GPIO12.
+// HC-SR04 loại chạy được 3,3 V, cấp VCC 3V3: ECHO ra đúng 3,3 V nên nối thẳng GPIO12.
 // Cấp 5 V thì ECHO ra 5 V, có thể làm hỏng GPIO12 → CHỈ cấp 3V3.
 #define PIN_US_ECHO 12
 
@@ -239,7 +240,7 @@ static uint8_t trendCount = 0;
 static uint32_t trendAtMs = 0;
 static float tempSlope = 0;        // tốc độ tăng nhiệt, °C/s
 
-// --- RCWL-9610A (đo độ rộng xung ECHO bằng ngắt) ---
+// --- HC-SR04 (đo độ rộng xung ECHO bằng ngắt) ---
 static volatile uint32_t echoRiseUs = 0, echoWidthUs = 0;
 static volatile bool echoReady = false;
 static bool usWaiting = false;
@@ -604,9 +605,9 @@ static const char *usDiagnosis() {
   const uint16_t worst = max(max(usStatNoRise, usStatNoEcho), max(usStatStuck, usStatBad));
   if (worst == 0) return "chua du so lieu";
   if (worst == usStatNoRise)
-    return "ECHO khong len muc cao (loi dien): do VCC-GND tai RCWL-9610A phai ~3,3V, GND chung GND ESP32, "
+    return "ECHO khong len muc cao (loi dien): do VCC-GND tai HC-SR04 phai ~3,3V, GND chung GND ESP32, "
            "TRIG vao GPIO13, ECHO noi thang GPIO12 (khong lap nguoc)";
-  if (worst == usStatStuck) return "ECHO ket muc cao: rut nguon RCWL-9610A roi cam lai, con loi thi thay cam bien";
+  if (worst == usStatStuck) return "ECHO ket muc cao: rut nguon HC-SR04 roi cam lai, con loi thi thay cam bien";
   if (worst == usStatNoEcho)
     return "Co xung ECHO nhung khong co tieng vong: huong cam bien thang xuong mat nuoc, cach >= 3 cm, khong bi che";
   return "Tieng vong qua gan (< 2 cm) hoac nhieu: nang cam bien len, tach xa day nguon";
@@ -630,11 +631,11 @@ static void finishUltrasonicRound() {
     if (!usLost && nowMs - usLastGoodMs >= US_LOST_HOLD_MS) {
       usLost = true;
       distanceCm = levelPct = levelCm = NAN;
-      LOGI("RCWL9610", "Mat song: %s", usDiagnosis());
+      LOGI("HC-SR04", "Mat song: %s", usDiagnosis());
     }
     return;
   }
-  if (usLost) LOGI("RCWL9610", "Do lai duoc: d=%.1fcm", d);
+  if (usLost) LOGI("HC-SR04", "Do lai duoc: d=%.1fcm", d);
   usLost = false;
   usLastGoodMs = nowMs;
   distanceCm = d;
@@ -716,7 +717,7 @@ static const char *errorText(const char *code) {
   if (strcmp(code, "no_current") == 0) return "Bat PTC nhung khong co dong";
   if (strcmp(code, "temp_sensor") == 0) return "Mat DS18B20 (GPIO7)";
   if (strcmp(code, "ina219") == 0) return "Mat INA219";
-  if (strcmp(code, "level_sensor") == 0) return "RCWL-9610A mat song";
+  if (strcmp(code, "level_sensor") == 0) return "HC-SR04 mat song";
   return code;
 }
 
@@ -938,7 +939,7 @@ void handleCommand(const char *json, size_t len) {
   } else if (strcmp(cmd, "cal_empty") == 0) {
     // Bình rỗng: khoảng cách đo được chính là mặt cảm biến → đáy.
     if (!isValidNumber(distanceCm)) {
-      LOGI("CMD", "Tu choi cal_empty: RCWL-9610A chua do duoc");
+      LOGI("CMD", "Tu choi cal_empty: HC-SR04 chua do duoc");
       setAck(id, false, "no_level");
     } else {
       sensorToBottomCm = distanceCm;
@@ -950,7 +951,7 @@ void handleCommand(const char *json, size_t len) {
     // Đã đổ đúng dung tích bình: chiều cao cột nước lúc này ứng với 100 %.
     const float h = isValidNumber(distanceCm) ? sensorToBottomCm - distanceCm : NAN;
     if (!isValidNumber(h)) {
-      LOGI("CMD", "Tu choi cal_full: RCWL-9610A chua do duoc");
+      LOGI("CMD", "Tu choi cal_full: HC-SR04 chua do duoc");
       setAck(id, false, "no_level");
     } else if (h < MIN_TANK_HEIGHT_CM) {
       LOGI("CMD", "Tu choi cal_full: cot nuoc chi %.1f cm, hay hieu chuan binh rong truoc", h);
@@ -1358,6 +1359,7 @@ void setup() {
   // Mã lý do rớt Wi-Fi (vd 200 beacon timeout, 15 sai mật khẩu): phân biệt lỗi sóng/nguồn với lỗi cấu hình.
   WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t info) {
     LOGI("WIFI", "Roi mang, ma ly do %u", (unsigned)info.wifi_sta_disconnected.reason);
+    noteWifiDisconnect(info.wifi_sta_disconnected.ssid, info.wifi_sta_disconnected.ssid_len, info.wifi_sta_disconnected.reason);
   }, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
   uint8_t mac[6];
   esp_read_mac(mac, ESP_MAC_WIFI_STA);  // WiFi.macAddress() lúc này còn trả về 00:00:…: clientId sẽ trùng nhau
@@ -1418,7 +1420,7 @@ void loop() {
          voltageV, currentA, powerW, temperatureC, distanceCm, levelPct, heaterOn ? "BAT" : "TAT",
          (int)g_wifiUp.load(), (int)g_mqttUp.load(), (unsigned)ESP.getFreeHeap());
     if (usStatOk < usStatPing) {
-      LOGI("RCWL9610", "10s: ping=%u ok=%u khong_len=%u mat_vong=%u ket_cao=%u sai=%u -> %s", usStatPing, usStatOk,
+      LOGI("HC-SR04", "10s: ping=%u ok=%u khong_len=%u mat_vong=%u ket_cao=%u sai=%u -> %s", usStatPing, usStatOk,
            usStatNoRise, usStatNoEcho, usStatStuck, usStatBad, usStatOk * 2 >= usStatPing ? "van do duoc (chap chon)" : usDiagnosis());
     }
     usStatPing = usStatOk = usStatNoRise = usStatNoEcho = usStatStuck = usStatBad = 0;

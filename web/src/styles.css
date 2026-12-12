@@ -516,7 +516,7 @@ kbd {
 .safety-detail { font-size: 12.5px; color: var(--muted); }
 .safety-foot { font-size: 12.5px; color: var(--muted); }
 
-/* ===================================================================== mực nước (RCWL-9610A) */
+/* ===================================================================== mực nước (HC-SR04) */
 .span-12 { grid-column: 1 / -1; }
 
 /* ===================================================================== khung thời gian chạy */
@@ -534,6 +534,14 @@ kbd {
 .run-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .run-actions .subhead { margin: 0 auto 0 0; }
 .run-error { color: #8E2D1C; font-size: 13px; }
+.exp-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+.exp-field { display: grid; gap: 5px; font-size: 13px; color: var(--muted); }
+.exp-field__row { display: flex; align-items: center; gap: 6px; color: var(--ink); }
+.exp-field input, .exp-field select { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; min-width: 0; }
+.exp-field input { flex: 1; width: 100%; font-family: var(--mono); }
+.exp-steps { margin: 0; padding-left: 18px; font-size: 13px; color: var(--muted); display: grid; gap: 3px; }
+.exp-pin { width: 110px; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); }
+.exp-note { font-size: 13px; color: var(--muted); }
 .btn--plain { background: var(--bg); color: var(--ink); }
 .run-table { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
 .run-table table { width: 100%; border-collapse: collapse; font-size: 13px; white-space: nowrap; }

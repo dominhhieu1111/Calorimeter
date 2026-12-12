@@ -1,4 +1,4 @@
-// Mực nước đo bằng RCWL-9610A: khoảng cách tới mặt nước, chiều cao, thể tích và mức tăng/giảm.
+// Mực nước đo bằng HC-SR04: khoảng cách tới mặt nước, chiều cao, thể tích và mức tăng/giảm.
 import { useEffect, useRef, useState } from 'react';
 import { clamp, fmt, fmtSigned, isNum } from '../format';
 import type { Dashboard, LevelChange } from '../types';
@@ -27,7 +27,7 @@ function ChangeTile({ c }: { c: LevelChange }) {
   );
 }
 
-const FLOW_MIN_ML_S = 3; // nhỏ hơn coi là nhiễu RCWL-9610A
+const FLOW_MIN_ML_S = 3; // nhỏ hơn coi là nhiễu HC-SR04
 const FLOW_HOLD_MS = 4000;
 
 // Tốc độ đổ/rút nước (ml/s) từ các mẫu live liên tiếp, giữ hiển thị thêm vài giây sau lần đổi cuối.
@@ -64,7 +64,7 @@ export function LevelCard({ data }: { data: Dashboard }) {
   const points = data.series.points.map((p) => ({ ts: p.ts, value: isNum(p.h) ? p.h : null }));
 
   return (
-    <Card id="muc-nuoc" title="Mực nước (RCWL-9610A)" icon="drop" className="span-12 level-card"
+    <Card id="muc-nuoc" title="Mực nước (HC-SR04)" icon="drop" className="span-12 level-card"
       actions={
         isNum(flow) ? (
           <span className={`flow-badge ${flow > 0 ? 'flow-badge--in' : 'flow-badge--out'}`} role="status">
@@ -74,7 +74,7 @@ export function LevelCard({ data }: { data: Dashboard }) {
       }>
       {!lv?.available ? (
         <div className="empty">
-          <Icon name="info" /> Chưa đo được mực nước. Kiểm tra RCWL-9610A: VCC 3V3, TRIG → GPIO13, ECHO nối thẳng GPIO12.
+          <Icon name="info" /> Chưa đo được mực nước. Kiểm tra HC-SR04: VCC 3V3, TRIG → GPIO13, ECHO nối thẳng GPIO12.
         </div>
       ) : (
         <div className="level-grid">

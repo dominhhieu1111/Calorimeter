@@ -56,7 +56,7 @@ export function validateIngest(body) {
   return sample;
 }
 
-// Khối lượng nước nhập tay: số gam 50–5000, hoặc null để quay lại dùng RCWL-9610A.
+// Khối lượng nước nhập tay: số gam 50–5000, hoặc null để quay lại dùng HC-SR04.
 export function validateWater(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body) || !('g' in body)) {
     throw badRequest('invalid_body', 'Body phải có trường "g" (gam) hoặc null.');
@@ -66,6 +66,27 @@ export function validateWater(body) {
   if (typeof g !== 'number' || !Number.isFinite(g)) throw unprocessable('invalid_field', 'Khối lượng nước phải là số.');
   if (g < 50 || g > 5000) throw unprocessable('out_of_range', 'Khối lượng nước phải từ 50 đến 5000 g.');
   return { g: Math.round(g) };
+}
+
+const EXPERIMENT_LIMITS = { m1: [50, 5000], m2: [5, 5000], t2: [-30, 100], c2: [100, 5000] };
+
+// Lệnh cho thí nghiệm cân bằng nhiệt / nước đá: start (kèm số liệu nhập tay), finish, clear.
+export function validateExperiment(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) throw badRequest('invalid_body', 'Body phải là một đối tượng JSON.');
+  if (body.action === 'finish' || body.action === 'clear') return { action: body.action };
+  if (body.action !== 'start') throw badRequest('invalid_body', 'action phải là "start", "finish" hoặc "clear".');
+  if (body.type !== 'mix' && body.type !== 'ice') throw unprocessable('invalid_field', 'type phải là "mix" hoặc "ice".');
+  const num = (key, label, [min, max] = EXPERIMENT_LIMITS[key]) => {
+    const v = body[key];
+    if (typeof v !== 'number' || !Number.isFinite(v)) throw unprocessable('invalid_field', `${label} phải là số.`);
+    if (v < min || v > max) throw unprocessable('out_of_range', `${label} phải từ ${min} đến ${max}.`);
+    return v;
+  };
+  const exp = { type: body.type, m1: num('m1', 'Khối lượng nước trong bình (g)') };
+  if (body.type === 'mix') {
+    return { action: 'start', exp: { ...exp, m2: num('m2', 'Khối lượng thả vào (g)'), t2: num('t2', 'Nhiệt độ ban đầu của vật (°C)'), c2: num('c2', 'Nhiệt dung riêng của vật') } };
+  }
+  return { action: 'start', exp: { ...exp, m2: num('m2', 'Khối lượng nước đá (g)'), t2: num('t2', 'Nhiệt độ nước đá (°C)', [-30, 0]) } };
 }
 
 export function validateChat(body) {

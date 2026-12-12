@@ -12,7 +12,8 @@ const KEYWORDS = {
   forecast: ['du doan', 'du bao', 'bao lau nua', 'khi nao', 'eta', 'hoi quy', 'xu huong', 'se dat', 'sap dat', 'toc do tang', 'tang nhanh', 'slope'],
   // Từ ngắn có khoảng trắng hai đầu để không khớp nhầm ("loi" trong "tra loi", "hong" trong "khong").
   anomaly: ['bat thuong', 'canh bao', ' loi ', ' bi loi', 'su co', 'nguy hiem', 'van de', ' hong '],
-  efficiency: ['nhiet dung rieng', 'hieu suat', 'sai so', 'that thoat', 'nhiet luong', 'q thu', 'q toa', 'nang luong', 'kwh', 'dien nang', 'can bang'],
+  heatmix: ['can bang nhiet', 'nhiet do can bang', 'nong chay', 'nuoc da', ' da tan', 'lamda', 'lambda', 'hoa tron'],
+  efficiency: ['nhiet dung rieng', ' c do duoc', '4180', 'hieu suat', 'sai so', 'that thoat', 'nhiet luong', 'q thu', 'q toa', 'nang luong', 'kwh', 'dien nang', 'can bang'],
   power: ['cong suat', 'dien ap', 'dong dien', 'watt', 'volt', 'ampe', 'day dot', 'ina219', 'nguon'],
   control: ['ptc', 'relay', 'dang bat', 'dang tat', 'bat len', 'tat di', 'dieu khien', 'giu nhiet', 'nhiet do muc tieu', 'an toan', 'ngat'],
   temperature: ['nhiet do', ' nong', ' lanh', 'bao nhieu do', 'ds18b20', ' do c'],
@@ -34,11 +35,12 @@ const SUGGESTIONS = {
   control: ['Nhiệt độ hiện tại?', 'Có bất thường nào không?', 'Q = U·I·t tính thế nào?'],
   forecast: ['Độ tin cậy dự đoán thế nào?', 'Có bất thường nào không?', 'Tóm tắt tình hình'],
   anomaly: ['Tóm tắt tình hình', 'Thiết bị có online không?', 'Cảm biến không tìm thấy thì làm gì?'],
+  heatmix: ['Nhiệt dung riêng đo được bao nhiêu?', 'Nhiệt độ hiện tại?', 'Tóm tắt tình hình'],
   efficiency: ['Nhiệt dung riêng tính như thế nào?', 'Vì sao c đo lớn hơn 4180?', 'Lần đo này chạy được bao lâu?'],
   level: ['Hiệu chuẩn mực nước thế nào?', 'Nhiệt độ hiện tại?', 'Tóm tắt tình hình'],
   run: ['Q = U·I·t tính thế nào?', 'Nhiệt dung riêng đo được bao nhiêu?', 'Khi nào nước đạt 60 °C?'],
   formula: ['Nhiệt dung riêng hiện tại bao nhiêu?', 'Lần đo này chạy được bao lâu?', 'Tóm tắt tình hình'],
-  calibrate: ['Trong bình còn bao nhiêu nước?', 'RCWL-9610A không đo được thì sao?', 'Tóm tắt tình hình'],
+  calibrate: ['Trong bình còn bao nhiêu nước?', 'HC-SR04 không đo được thì sao?', 'Tóm tắt tình hình'],
   hardware: ['Thiết bị có online không?', 'Có bất thường nào không?', 'Hiệu chuẩn mực nước thế nào?'],
   connection: ['Tóm tắt tình hình', 'Có bất thường nào không?', 'Bạn làm được gì?'],
   help: ['Tóm tắt tình hình', 'Khi nào nước đạt 60 °C?', 'Trong bình còn bao nhiêu nước?'],
@@ -61,7 +63,7 @@ export function detectIntent(text) {
   const t = ` ${normalize(text)} `;
   let best = null;
   let bestScore = 0;
-  for (const intent of ['forecast', 'anomaly', 'efficiency', 'calibrate', 'hardware', 'level', 'run', 'control', 'power',
+  for (const intent of ['forecast', 'anomaly', 'heatmix', 'efficiency', 'calibrate', 'hardware', 'level', 'run', 'control', 'power',
     'temperature', 'connection', 'overview', 'formula', 'help', 'thanks']) {
     const score = KEYWORDS[intent].reduce((acc, kw) => acc + (t.includes(kw) ? kw.length : 0), 0);
     if (score > bestScore) {
@@ -75,7 +77,7 @@ export function detectIntent(text) {
 
 const f = (v, d = 1) => (isNum(v) ? v.toFixed(d).replace('.', ',') : '--');
 const kJ = (j) => (isNum(j) ? j / 1000 : null);
-const NO_DATA_INTENTS = new Set(['help', 'unknown', 'thanks', 'formula', 'calibrate', 'hardware']);
+const NO_DATA_INTENTS = new Set(['help', 'unknown', 'thanks', 'formula', 'heatmix', 'calibrate', 'hardware']);
 
 function duration(sec) {
   if (!isNum(sec)) return '--';
@@ -154,7 +156,7 @@ export function localReply(intent, ctx) {
     case 'level': {
       const lv = ctx.insights?.level;
       if (!lv?.available || !isNum(live?.v ?? lv.v)) {
-        return 'Chưa đo được mực nước. Kiểm tra RCWL-9610A: VCC 3V3, TRIG → GPIO13, ECHO nối thẳng GPIO12, ' +
+        return 'Chưa đo được mực nước. Kiểm tra HC-SR04: VCC 3V3, TRIG → GPIO13, ECHO nối thẳng GPIO12, ' +
           'mặt cảm biến hướng thẳng xuống và cách mặt nước ít nhất 3 cm.';
       }
       const v = live?.v ?? lv.v;
@@ -171,6 +173,16 @@ export function localReply(intent, ctx) {
       return `Lần đo hiện tại bắt đầu lúc ${clock(run.startTs)}, đã chạy ${duration(run.durationSec)}, PTC bật ${duration(run.onSec ?? pt.onSec)}${tag}. ` +
         `Ū = ${f(pt.avgU, 2)} V, Ī = ${f(pt.avgI, 3)} A → Q = Ū·Ī·t = ${f(kJ(pt.qUIt), 2)} kJ; Q tỏa = ${f(kJ(pt.qe), 2)} kJ; ` +
         `ΔT = ${f(pt.dT, 2)} °C. Muốn lấy số liệu tại một mốc cụ thể, mở trang Thí nghiệm → Khung thời gian chạy.`;
+    }
+
+    case 'heatmix': {
+      const exp = ctx.experiment;
+      const r = exp?.result;
+      const how = 'Cách làm: trang Thí nghiệm → thẻ "Cân bằng nhiệt và nước đá", nhập khối lượng, bấm Bắt đầu rồi thả vật hoặc nước đá vào.';
+      if (!exp) return `Bình đo được nhiệt độ cân bằng và nhiệt nóng chảy riêng của nước đá (chuẩn 3,34·10⁵ J/kg). ${how}`;
+      if (!r) return `Đang đo, T₁ = ${f(exp.t1, 1)} °C, chờ nhiệt độ đứng yên 1 phút.`;
+      if (exp.type === 'ice') return isNum(r.lambda) ? `Nhiệt nóng chảy riêng đo được λ = ${f(r.lambda / 1e5, 2)}·10⁵ J/kg, sai số ${f(r.errPct, 1)} % so với 3,34·10⁵; cân bằng ở ${f(r.tEq, 1)} °C.` : 'Lần đo nước đá chưa cho kết quả hợp lệ: đá chưa tan hết hoặc khối lượng nhập sai.';
+      return `Nhiệt độ cân bằng đo được ${f(r.tEq, 1)} °C, lý thuyết ${f(r.tTheory, 1)} °C, lệch ${f(r.diff, 1)} °C.`;
     }
 
     case 'control': {
@@ -196,7 +208,7 @@ export function localReply(intent, ctx) {
       const tips = {
         ina219: 'INA219 không trả lời: đo VCC–GND tại chân module phải 3,3 V; SDA → GPIO17, SCL → GPIO18; ray breadboard không bị đứt giữa.',
         temp_sensor: 'Mất DS18B20: kiểm tra điện trở 4,7 kΩ giữa DQ và 3V3, dây vàng vào GPIO7, đỏ = VDD, đen = GND.',
-        level_sensor: 'RCWL-9610A không có tiếng vọng: VCC 3V3, TRIG → GPIO13, ECHO nối thẳng GPIO12, cảm biến hướng thẳng xuống.',
+        level_sensor: 'HC-SR04 không có tiếng vọng: VCC 3V3, TRIG → GPIO13, ECHO nối thẳng GPIO12, cảm biến hướng thẳng xuống.',
         relay_stuck: 'Relay không nhả: PTC phải nối vào NO (không phải NC), DC+ của relay lấy 5 V, jumper H/L ở L.',
         no_current: 'PTC bật mà không có dòng: relay không đóng (nghe tiếng "tách"), hoặc dây COM/NO/VIN+ lỏng, hoặc PTC hở.',
       };
@@ -275,31 +287,68 @@ function severityVi(severity) {
   return severity === 'critical' ? 'Nguy hiểm' : severity === 'warning' ? 'Cảnh báo' : 'Lưu ý';
 }
 
-export function buildSystemPrompt(ctx) {
-  const compact = {
-    mode: ctx.device?.mode,
-    live: ctx.live,
-    regression: ctx.insights?.regression && {
-      status: ctx.insights.regression.status,
-      slopePerMin: ctx.insights.regression.slopePerMin,
-      r2: ctx.insights.regression.r2,
-      mae: ctx.insights.regression.mae,
-      eta: ctx.insights.regression.eta,
-      confidence: ctx.insights.regression.confidence,
+const MODE_TEXT = { live: 'thiết bị thật', simulation: 'MÔ PHỎNG (chưa có thiết bị gửi số liệu)', waiting: 'chưa có số liệu' };
+
+// Số liệu gửi cho LLM: tên trường dễ hiểu để câu trả lời không lộ tên biến, và chỉ những gì cần để trả lời
+// (không gửi tên Wi-Fi, mã thiết bị… cho nhà cung cấp AI).
+function llmSnapshot(ctx) {
+  const { live, device, insights } = ctx;
+  const reg = insights?.regression;
+  const energy = insights?.energy;
+  const pt = ctx.run?.point;
+  return {
+    nguon_so_lieu: MODE_TEXT[device?.mode] ?? 'không rõ',
+    thiet_bi: device && { online: device.online, so_giay_tu_mau_cuoi: device.ageSec, song_wifi_dBm: device.rssi },
+    hien_tai: live && {
+      nhiet_do_C: live.t, U_V: live.u, I_A: live.i, P_W: live.p, the_tich_nuoc_ml: live.v, muc_nuoc_phan_tram: live.pct,
+      PTC: typeof live.heater === 'boolean' ? (live.heater ? 'đang BẬT' : 'đang TẮT') : undefined,
+      moc_tu_ngat_C: live.target, loi_thiet_bi: live.error, ly_do_tu_ngat: live.safety,
     },
-    anomalies: (ctx.insights?.anomalies?.active ?? []).map((a) => ({ severity: a.severity, title: a.title, description: a.description, recommendation: a.recommendation })),
-    energy: ctx.insights?.energy,
-    level: ctx.insights?.level,
-    run: ctx.run,
-    device: ctx.device,
+    lan_do_hien_tai: pt && {
+      da_chay_giay: pt.sec, PTC_bat_giay: pt.onSec, T0_C: pt.t0, delta_T_C: pt.dT, U_trung_binh_V: pt.avgU, I_trung_binh_A: pt.avgI, P_trung_binh_W: pt.avgP,
+    },
+    nang_luong: energy && {
+      Q_toa_J: energy.qeJ, Q_thu_J: energy.qwJ, khoi_luong_nuoc_g: energy.massG,
+      c_do_J_kgK: energy.specificHeat, sai_so_so_voi_4180_phan_tram: energy.specificHeatErrPct, dien_nang_24h_kWh: energy.kWh24h,
+    },
+    du_doan: reg && {
+      trang_thai: reg.status, toc_do_tang_C_moi_phut: reg.slopePerMin, R2: reg.r2, do_tin_cay: reg.confidenceLabel ?? reg.confidence, du_kien_dat: reg.eta,
+    },
+    thi_nghiem_can_bang_nhiet: ctx.experiment && {
+      loai: ctx.experiment.type === 'ice' ? 'nhiệt nóng chảy riêng của nước đá' : 'nhiệt độ cân bằng',
+      nuoc_trong_binh_g: ctx.experiment.m1, khoi_luong_tha_vao_g: ctx.experiment.m2, nhiet_do_tha_vao_C: ctx.experiment.t2, T1_nuoc_C: ctx.experiment.t1,
+      nhiet_do_can_bang_C: ctx.experiment.result?.tEq, can_bang_ly_thuyet_C: ctx.experiment.result?.tTheory,
+      lambda_J_kg: ctx.experiment.result?.lambda, sai_so_lambda_phan_tram: ctx.experiment.result?.errPct,
+      trang_thai: ctx.experiment.result ? 'đã xong' : 'đang đo',
+    },
+    canh_bao: (insights?.anomalies?.active ?? []).map((x) => ({ ten: x.title, mo_ta: x.description, cach_xu_ly: x.recommendation })),
   };
-  return [
-    'Bạn là trợ lý AI của dashboard "Bình nhiệt lượng kế thông minh" (ESP32 + INA219 + DS18B20 + RCWL-9610A).',
-    'Trả lời bằng tiếng Việt, ngắn gọn (tối đa 5 câu), chỉ dựa trên số liệu JSON bên dưới; không bịa số.',
-    'Nếu mode là "simulation", phải nói rõ đây là dữ liệu MÔ PHỎNG. Dự đoán là hồi quy tuyến tính cục bộ 15 phút, không cam kết tuyệt đối.',
-    'Đơn vị: t,t0 °C; u V; i A; p W; v ml; h,d cm; qe,qw J; cw J/(kg·K) (nhiệt dung riêng đo được, chuẩn 4180); sec giây.',
-    `SỐ LIỆU: ${JSON.stringify(compact)}`,
-  ].join('\n');
+}
+
+export function buildSystemPrompt(ctx) {
+  const snapshot = JSON.stringify(llmSnapshot(ctx), (key, v) => (v === null ? undefined : isNum(v) ? Math.round(v * 1000) / 1000 : v));
+  return `Bạn là trợ lý AI của "Bình nhiệt lượng kế thông minh", dự án Vật lí của học sinh: đun nước bằng dây đốt PTC 12 V, đo U, I, P, nhiệt độ, lượng nước để tìm nhiệt dung riêng của nước.
+
+CÁCH TRẢ LỜI
+- Tiếng Việt, đúng trọng tâm, câu đầu trả lời thẳng câu hỏi. Từ 2 đến 6 câu hoặc gạch đầu dòng ngắn, luôn viết trọn câu.
+- Không dùng bảng, không dùng LaTeX, không nhắc tên trường JSON.
+- Câu hỏi về số liệu: chỉ dùng số trong SỐ LIỆU, không bịa; thiếu thì nói chưa có. Câu hỏi kiến thức: giải thích bằng KIẾN THỨC, chỉ nêu số hiện tại khi giúp ích.
+- Nếu nguồn số liệu là MÔ PHỎNG và có dẫn số, ghi ngắn "(số liệu mô phỏng)". Không cần nhắc khi chỉ giải thích kiến thức.
+
+KIẾN THỨC
+- Q tỏa = tổng P·Δt theo thời gian (J). Q thu = m·c·(T − T0), c chuẩn của nước 4180 J/(kg·K). c đo = Q tỏa/(m·ΔT), sai số = (c đo − 4180)/4180. T0 là nhiệt độ lúc bật PTC; mỗi lần bật PTC là một lần đo mới.
+- Vì sao c đo thường LỚN hơn 4180: phép đo coi toàn bộ nhiệt dây đốt tỏa ra đều làm nóng nước, nhưng thực tế một phần làm nóng vỏ bình, dây đốt, đầu dò và thất thoát ra không khí. Q tỏa tính vào nhiều hơn nhiệt nước thật sự nhận, nên c đo lớn hơn. Đun càng lâu, công suất càng nhỏ, nước càng nóng so với phòng thì lệch càng nhiều.
+- c đo cũng lớn bất thường khi: nhập khối lượng nước nhỏ hơn thực tế, ΔT còn nhỏ, hoặc xem sau khi đã tắt PTC lâu (nước nguội đi làm ΔT giảm mà Q tỏa giữ nguyên). Nên đọc c đo lúc đang đun hoặc ngay khi vừa tắt.
+- c đo NHỎ hơn 4180 khi: nhập khối lượng nước lớn hơn thực tế, đầu dò quá gần dây đốt, hoặc mất kết nối nên thiếu một phần Q tỏa.
+- Giảm sai số: bọc cách nhiệt và đậy nắp, khuấy đều, cân đúng khối lượng nước, để nhiệt độ ổn định rồi mới bật PTC, chọn ΔT đủ lớn (khoảng 10 °C trở lên).
+- Ngoài nhiệt dung riêng, bình còn đo được hai đại lượng ở thẻ "Cân bằng nhiệt và nước đá" trên trang Thí nghiệm.
+- Nhiệt độ cân bằng: thả vật m2 (nhiệt dung riêng c2, nhiệt độ t2) vào nước m1 ở t1; tổng nhiệt tỏa = tổng nhiệt thu nên t cân bằng = (m1·c1·t1 + m2·c2·t2)/(m1·c1 + m2·c2). Máy so nhiệt độ cân bằng đo được với giá trị này.
+- Nhiệt nóng chảy riêng λ của nước đá: là nhiệt lượng để 1 kg đá ở 0 °C tan hết thành nước ở 0 °C, chuẩn 3,34·10⁵ J/kg. Thả đá m2 ở 0 °C vào nước m1 ở t1, tới khi tan hết và cân bằng ở t: λ = m1·c·(t1 − t)/m2 − c·t. Trong lúc đá đang tan, nhiệt độ đá giữ ở 0 °C dù vẫn thu nhiệt. λ đo thường NHỎ hơn chuẩn vì nước còn nhận thêm nhiệt từ vỏ bình, không khí và đá bị ướt sẵn; nên lau khô đá, dùng nước hơi ấm hơn phòng, đậy nắp và khuấy nhanh.
+- PTC tự giảm dòng khi nóng nên I và P giảm dần là bình thường. PTC tắt thì U, I, P về khoảng 0.
+- Muốn bật PTC trên web phải nhập khối lượng nước trước. Đặt "Tự ngắt ở" 30–80 °C thì tới mốc PTC tự tắt hẳn. Bảo vệ: ngắt khi nước từ 85 °C, mất cảm biến nhiệt, hoặc mất MQTT quá 60 giây.
+- Dự đoán là hồi quy tuyến tính trên 15 phút gần nhất, chỉ là ước lượng.
+
+SỐ LIỆU: ${snapshot}`;
 }
 
 // Nhà cung cấp có API chuẩn OpenAI: nhận ra từ AI_BASE_URL hoặc từ đầu khoá API,
@@ -381,6 +430,13 @@ export async function pickModel(env, fetchImpl, now = Date.now()) {
   return model;
 }
 
+// Bị cắt vì hết giới hạn độ dài: bỏ phần câu dang dở ở cuối.
+export function trimToSentence(text) {
+  let end = -1;
+  for (const m of text.matchAll(/[.!?…](?=[\s*"”)]|$)|\n/g)) end = m.index + (m[0] === '\n' ? 0 : 1);
+  return end > text.length * 0.3 ? text.slice(0, end).trimEnd() : `${text.trimEnd()}…`;
+}
+
 async function callLlm(messages, ctx, env, fetchImpl, model) {
   const { baseUrl } = resolveProvider(env);
   const response = await fetchImpl(`${baseUrl}/chat/completions`, {
@@ -389,10 +445,12 @@ async function callLlm(messages, ctx, env, fetchImpl, model) {
     body: JSON.stringify({
       model,
       temperature: 0.3,
-      max_tokens: 400,
+      // Model suy luận (gpt-oss) tính cả phần suy nghĩ ẩn vào giới hạn này: để thấp thì câu trả lời bị cắt ngang.
+      max_tokens: 1200,
+      ...(/gpt-oss/.test(model) ? { reasoning_effort: 'low' } : {}),
       messages: [{ role: 'system', content: buildSystemPrompt(ctx) }, ...messages.slice(-12)],
     }),
-    signal: AbortSignal.timeout(15000),
+    signal: AbortSignal.timeout(25000),
   });
   if (!response.ok) {
     // Ghi kèm lý do nhà cung cấp trả về (sai khoá, sai model, hết hạn mức…) để xem trong Logs của Render.
@@ -400,9 +458,10 @@ async function callLlm(messages, ctx, env, fetchImpl, model) {
     throw Object.assign(new Error(`LLM HTTP ${response.status}${detail ? `: ${String(detail).slice(0, 160)}` : ''}`), { status: response.status });
   }
   const data = await response.json();
-  const reply = data?.choices?.[0]?.message?.content;
+  const choice = data?.choices?.[0];
+  const reply = choice?.message?.content;
   if (typeof reply !== 'string' || !reply.trim()) throw new Error('LLM trả về rỗng');
-  return reply.trim();
+  return choice.finish_reason === 'length' ? trimToSentence(reply.trim()) : reply.trim();
 }
 
 export async function answerChat(messages, ctx, { env = process.env, fetchImpl = fetch, logger = console } = {}) {

@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { AnomalyTracker, evaluateRules } from './anomaly.js';
 import { energySummary } from './energy.js';
+import { evaluateExperiment, recentTemperature } from './experiment.js';
 import { specificHeat, WATER_C } from './heat.js';
 import { levelSummary } from './level.js';
 import { forecastTemperature } from './regression.js';
@@ -35,6 +36,7 @@ export class DashboardService {
     this.wifi = null; // danh sách Wi-Fi thiết bị đã biết (binh_nuoc/wifi)
     // Khối lượng nước nhập tay (g), lưu cạnh file số liệu để còn sau khi khởi động lại.
     this.water = { manualG: null };
+    this.experiment = null; // thí nghiệm cân bằng nhiệt / nước đá đang làm hoặc vừa xong (lib/experiment.js)
     this.settingsFile = store?.file ? path.join(path.dirname(store.file), 'settings.json') : null;
     this.loadSettings();
   }
@@ -44,22 +46,69 @@ export class DashboardService {
     try {
       const saved = JSON.parse(fs.readFileSync(this.settingsFile, 'utf8'));
       if (isNum(saved.waterG)) this.water.manualG = saved.waterG;
+      if (saved.experiment && isNum(saved.experiment.startTs) && isNum(saved.experiment.t1)) this.experiment = saved.experiment;
     } catch {
-      // Chưa có file hoặc file hỏng: dùng RCWL-9610A.
+      // Chưa có file hoặc file hỏng: dùng HC-SR04.
     }
   }
 
-  // g = null: bỏ số nhập tay, quay lại dùng thể tích RCWL-9610A.
+  saveSettings() {
+    if (!this.settingsFile) return;
+    try {
+      fs.writeFileSync(this.settingsFile, JSON.stringify({ waterG: this.water.manualG, experiment: this.experiment }));
+    } catch (err) {
+      this.logger.warn?.(`[settings] Không lưu được cài đặt: ${err.message}`);
+    }
+  }
+
+  // Bắt đầu thí nghiệm: chốt T1 là nhiệt độ nước lúc này. Trả null khi chưa có nhiệt độ từ thiết bị thật.
+  startExperiment(input) {
+    const now = this.now();
+    const t1 = this.mode === 'live' ? recentTemperature(this.store.range(now - 60000, now), now) : null;
+    if (t1 === null) return null;
+    this.experiment = { ...input, t1: round(t1, 2), startTs: now, endTs: null, result: null };
+    this.saveSettings();
+    return this.experimentInfo();
+  }
+
+  // Chốt ngay bằng nhiệt độ hiện tại, không chờ máy tự nhận cân bằng. Trả null khi không có gì để chốt.
+  finishExperiment() {
+    const exp = this.experiment;
+    if (!exp || exp.result) return null;
+    const endTs = this.now();
+    const result = evaluateExperiment({ ...exp, endTs }, this.store.range(exp.startTs, endTs));
+    if (!result) return null;
+    this.setExperimentResult(result);
+    return this.experimentInfo();
+  }
+
+  clearExperiment() {
+    this.experiment = null;
+    this.saveSettings();
+  }
+
+  setExperimentResult(result) {
+    this.experiment.result = result;
+    this.experiment.endTs = result.endTs;
+    this.saveSettings();
+  }
+
+  experimentInfo() {
+    const exp = this.experiment;
+    if (!exp) return null;
+    if (!exp.result) {
+      // Giữ kết quả ngay khi có: mẫu cũ hơn 24 giờ sẽ bị xoá khỏi kho.
+      const result = evaluateExperiment(exp, this.store.range(exp.startTs));
+      if (result) this.setExperimentResult(result);
+    }
+    return { ...this.experiment, elapsedSec: Math.round(((exp.endTs ?? this.now()) - exp.startTs) / 1000) };
+  }
+
+  // g = null: bỏ số nhập tay, quay lại dùng thể tích HC-SR04.
   setWaterMass(g) {
     this.water.manualG = isNum(g) ? g : null;
-    if (this.settingsFile) {
-      try {
-        fs.writeFileSync(this.settingsFile, JSON.stringify({ waterG: this.water.manualG }));
-      } catch (err) {
-        this.logger.warn?.(`[settings] Không lưu được khối lượng nước: ${err.message}`);
-      }
-    }
-    this.logger.info?.(`[water] ${isNum(g) ? `Khối lượng nước nhập tay: ${g} g` : 'Dùng thể tích RCWL-9610A'}`);
+    this.saveSettings();
+    this.logger.info?.(`[water] ${isNum(g) ? `Khối lượng nước nhập tay: ${g} g` : 'Dùng thể tích HC-SR04'}`);
     return this.waterInfo();
   }
 
@@ -68,7 +117,7 @@ export class DashboardService {
     return { manualG: this.water.manualG, sensorMl: isNum(v) ? round(v, 0) : null };
   }
 
-  // Khối lượng nước dùng để tính (g): số nhập tay nếu có, không thì thể tích RCWL-9610A (1 ml ≈ 1 g).
+  // Khối lượng nước dùng để tính (g): số nhập tay nếu có, không thì thể tích HC-SR04 (1 ml ≈ 1 g).
   massFor(sample) {
     return isNum(this.water.manualG) ? this.water.manualG : sample && isNum(sample.v) ? sample.v : null;
   }
@@ -167,6 +216,7 @@ export class DashboardService {
     }
     this.store.prune(now);
     this.evaluate(now);
+    this.experimentInfo(); // không ai mở web vẫn tự nhận lúc cân bằng nhiệt
   }
 
   evaluate(now = this.now()) {
@@ -344,6 +394,7 @@ export class DashboardService {
       insights: this.insights(),
       series: this.history(minutes, 180),
       device: this.device(),
+      experiment: this.experimentInfo(),
       meta: {
         serverTime: this.now(),
         simulation: this.mode === 'simulation',

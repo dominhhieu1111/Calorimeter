@@ -16,7 +16,7 @@ export function integrateEnergyJ(samples) {
   return joules;
 }
 
-// massG: khối lượng nước nhập tay (g); không có thì dùng thể tích RCWL-9610A của mẫu cuối (1 ml ≈ 1 g).
+// massG: khối lượng nước nhập tay (g); không có thì dùng thể tích HC-SR04 của mẫu cuối (1 ml ≈ 1 g).
 export function energySummary(samples, { now = Date.now(), massG = null } = {}) {
   const last = samples[samples.length - 1] ?? null;
   const joules24h = integrateEnergyJ(samples);

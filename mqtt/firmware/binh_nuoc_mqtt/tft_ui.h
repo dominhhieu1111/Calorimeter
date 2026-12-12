@@ -26,7 +26,7 @@
 //  5 chân màn nằm ở hàng chân bên phải bo (phía GPIO35–48): 42, 41, 40, 39 liền nhau và 47.
 //  Né: flash/PSRAM octal (35–37), LED RGB trên bo (38 hoặc 48 tuỳ phiên bản), chân strapping
 //  (0, 45, 46), UART nạp code (43/44), USB (19/20). Không trùng I2C (17/18), DS18B20 (7),
-//  RCWL-9610A (13/12), relay (5).
+//  HC-SR04 (13/12), relay (5).
 //  Chân 39–42 kiêm JTAG nhưng ESP32-S3 debug qua USB nên dùng làm GPIO thường được.
 //  SPI đi qua GPIO matrix (không phải chân IOMUX 10–13): hình nhoè/nháy thì hạ TFT_SPI_HZ xuống 20 MHz.
 // ============================================================================

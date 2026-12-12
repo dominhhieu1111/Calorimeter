@@ -7,7 +7,7 @@ import type { Dashboard } from '../types';
 import { Icon } from './Icon';
 
 // Đơn vị để nhập; máy chủ luôn lưu bằng gam. Nước: 1 ml ≈ 1 g.
-const UNITS = [
+export const UNITS = [
   { id: 'g', label: 'g', g: 1 },
   { id: 'kg', label: 'kg', g: 1000 },
   { id: 'lang', label: 'lạng', g: 100 },
@@ -18,10 +18,10 @@ const UNIT_KEY = 'nlk-water-unit';
 const MIN_G = 50;
 const MAX_G = 5000;
 
-const unitById = (id: string | null) => UNITS.find((u) => u.id === id) ?? UNITS[0];
+export const unitById = (id: string | null) => UNITS.find((u) => u.id === id) ?? UNITS[0];
 const inUnit = (g: number, unitG: number) => String(Number((g / unitG).toFixed(3)));
 
-function loadUnit() {
+export function loadUnit() {
   try {
     return unitById(localStorage.getItem(UNIT_KEY));
   } catch {

@@ -180,11 +180,39 @@ export interface Device {
   wifi?: { deviceId: string; current: string; rssi: number | null; known: WifiNet[]; at: number } | null;
 }
 
+export interface ExperimentResult {
+  endTs: number;
+  auto: boolean; // true: máy tự nhận cân bằng; false: người dùng chốt
+  tEq: number;
+  qel: number; // nhiệt dây đốt tỏa trong lúc đo (J)
+  qWater: number; // nhiệt nước trong bình tỏa ra (J)
+  tTheory?: number;
+  diff?: number;
+  qBody?: number;
+  lambda?: Num;
+  errPct?: Num;
+  note?: 'not_melted' | 'invalid';
+}
+
+export interface Experiment {
+  type: 'mix' | 'ice';
+  m1: number; // g, nước trong bình
+  m2: number; // g, vật hoặc nước đá thả vào
+  t2: number;
+  c2?: number;
+  t1: number;
+  startTs: number;
+  endTs: Num;
+  elapsedSec: number;
+  result: ExperimentResult | null;
+}
+
 export interface Dashboard {
   live: Live | null;
   insights: { regression: Regression; anomalies: Anomalies; energy: Energy; level: Level };
   series: { minutes: number; points: SeriesPoint[]; bucketSeconds: number };
   device: Device;
+  experiment?: Experiment | null;
   meta: {
     serverTime: number;
     simulation: boolean;

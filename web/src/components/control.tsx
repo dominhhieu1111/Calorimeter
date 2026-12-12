@@ -30,7 +30,7 @@ const DEVICE_REASONS: Record<string, string> = {
   temp_sensor: 'mất cảm biến nhiệt DS18B20',
   expired: 'lệnh đến quá trễ (> 30 giây)',
   bad_value: 'giá trị không hợp lệ',
-  no_level: 'RCWL-9610A chưa đo được khoảng cách',
+  no_level: 'HC-SR04 chưa đo được khoảng cách',
   too_low: 'cột nước quá thấp, hãy hiệu chuẩn bình rỗng trước',
 };
 const MISSING: Record<MissingInput, string> = {
