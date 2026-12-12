@@ -4,8 +4,8 @@
 //  Phần cứng : INA219 (I2C: SDA 17, SCL 18), DS18B20 (GPIO7), HC-SR04 (VCC 3V3, TRIG 13,
 //              ECHO 12 nối thẳng), PTC 12 V qua module relay (GPIO5), màn TFT ILI9341 2.4"/2.8"
 //              240x320 SPI (SCK 47, MOSI 39, CS 42, DC 40, RST 41) — sơ đồ trong tft_ui.h.
-//              Nguồn: LM2596 số 1 chỉnh 3,3 V cấp thẳng vào chân 3V3 (nuôi ESP32, màn, cảm biến);
-//              LM2596 số 2 chỉnh 5 V chỉ nuôi relay; chân 5V của ESP32 để trống.
+//              Nguồn: LM2596 chỉnh 5,3 V ra ray 5 V nuôi relay và hai AMS1117-3.3: số 1 cho màn TFT,
+//              số 2 cấp chân 3V3 của ESP32 (kèm INA219, DS18B20); chân 5V của ESP32 để trống.
 //              GPIO4, GPIO6 và GPIO14 đã hỏng: để trống.
 //  Phiên bản : ESP32 Arduino core >= 3.0, PubSubClient >= 2.8, ArduinoJson >= 7,
 //              Adafruit INA219 >= 1.2, DallasTemperature >= 3.9, Adafruit GFX >= 1.11,
