@@ -167,9 +167,9 @@ ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14
 
   <section class="sheet" aria-labelledby="s0">
     <div class="sheet-head"><span class="step">BƯỚC 0</span><h2 id="s0">Ray nguồn trên breadboard</h2></div>
-    <p class="note">Cắm ESP32 lên breadboard. Ray <b>+ dưới</b> làm 5 V (nuôi relay và hai mạch AMS1117), ray <b>+ trên</b> làm 3,3 V của ESP32 (nuôi ESP32, INA219, DS18B20, HC-SR04), cả hai ray <b>−</b> làm GND. Màn TFT có AMS1117 riêng, không lấy ray 3,3 V. Các bước sau lấy nguồn từ các ray này.</p>
+    <p class="note">Cắm ESP32 lên breadboard. Ray <b>+ dưới</b> làm 5 V (chỉ nuôi hai mạch AMS1117; relay có LM2596 số 2 riêng), ray <b>+ trên</b> làm 3,3 V của ESP32 (nuôi ESP32, INA219, DS18B20, HC-SR04), cả hai ray <b>−</b> làm GND. Màn TFT có AMS1117 riêng, không lấy ray 3,3 V. Các bước sau lấy nguồn từ các ray này.</p>
     <div class="fig" id="fig0"></div>
-    <div class="callout">Chân <b>5V</b> của ESP32 để trống. Ray 5 V lấy điện từ LM2596 (bước 1b), ray 3,3 V từ AMS1117 số 2 (bước 1c). Đừng nhầm ray 3,3 V với ray 5 V: dán băng keo ghi chữ lên đầu mỗi ray.</div>
+    <div class="callout">Chân <b>5V</b> của ESP32 để trống. Ray 5 V lấy điện từ LM2596 số 1 (bước 1b), ray 3,3 V từ AMS1117 số 2 (bước 1c). Relay lấy 5 V thẳng từ LM2596 số 2 (bước 1d), không qua ray. Đừng nhầm ray 3,3 V với ray 5 V: dán băng keo ghi chữ lên đầu mỗi ray.</div>
   </section>
 
   <section class="sheet" aria-labelledby="sA">
@@ -179,17 +179,17 @@ ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14
     <div class="callout bad"><b>Nguồn tổ ong 15 V cắm thẳng điện 220 V.</b> Hàng cọc vít của nó có 2 phía: <b>L, N, ⏚</b> là đầu vào 220 V (nối dây phích cắm, ⏚ nối dây tiếp đất nếu có), <b>V+, V−</b> là đầu ra 15 V DC. Mạch trong sơ đồ chỉ nối vào <b>V+ và V−</b>, tuyệt đối không nối vào L, N. Đấu dây 220 V khi đã rút phích, siết chặt, che kín cọc L/N bằng nắp nhựa hoặc băng keo điện, đặt nguồn xa nước. Vặn biến trở <b>V-ADJ</b> về khoảng <b>12 V</b> (không quá 13,5 V) để PTC 12 V không chạy quá định mức. Chỉ dùng nguồn 12–15 V: nguồn 24 V cấp thẳng sẽ làm PTC 12 V chạy gấp 4 lần công suất và sát giới hạn 26 V của INA219.</div>
     <div class="callout bad"><b>Mạch không có cầu chì.</b> Nguồn tổ ong chỉ tự ngắt khi dòng vượt khoảng 30–40 A, nên chập dây hoặc chạm vỏ bình có thể làm dây nóng đỏ trước khi nguồn kịp ngắt. Siết chặt cọc vít, bọc kín đầu dây, không để dây trần chạm nhau hay chạm vỏ bình, và luôn có người trông khi PTC đang bật.</div>
     <div class="fig" id="figA"></div>
-    <div class="callout"><b>Cầu đấu V− gom 4 dây:</b> dây 9 từ PTC về, dây 10 sang cọc V− nguồn tổ ong, dây 11 sang ray GND và dây N2 sang LM2596. Thiếu dây 11 thì INA219 đo sai (U trôi khoảng 1 V khi PTC tắt) và relay chạy chập chờn. Chân <b>NC</b> của relay bỏ trống.</div>
+    <div class="callout"><b>Cầu đấu V− gom 5 dây:</b> dây 9 từ PTC về, dây 10 sang cọc V− nguồn tổ ong, dây 11 sang ray GND, dây N2 sang LM2596 số 1 và dây K2 sang LM2596 số 2. Thiếu dây 11 thì INA219 đo sai (U trôi khoảng 1 V khi PTC tắt) và relay chạy chập chờn. Chân <b>NC</b> của relay bỏ trống.</div>
     <div class="callout bad">Mạch PTC (dây 5 → 10) dùng dây to ≥ 0,75 mm², chỉ bắt vào cọc vít của relay, INA219, domino/cầu đấu hoặc hàn. Không cắm qua breadboard và không dùng dây jumper: lỗ breadboard chịu khoảng 1 A, điện áp rơi trên lỗ cắm làm dòng tụt dần, nhựa nóng chảy. Không nối bất kỳ dây nào của mạch PTC vào chân ESP32.</div>
   </section>
 
   <section class="sheet" aria-labelledby="sN">
-    <div class="sheet-head"><span class="step">BƯỚC 1b</span><h2 id="sN">Nguồn 5 V (LM2596)</h2></div>
-    <p class="note">Chỉ dùng <b>một</b> module hạ áp LM2596, <b>chỉnh ra 5,3 V</b>, cấp cho ray + dưới. Ray 5 V nuôi cuộn dây relay (dây 12) và hai mạch <b>AMS1117-3.3</b>: số 1 cho màn TFT (bước 4), số 2 cho ESP32 (bước 1c). Module LM2596 chỉnh 3,3 V trước đây <b>không dùng nữa</b>. Không nối ray 5 V vào chân nào của ESP32.</p>
+    <div class="sheet-head"><span class="step">BƯỚC 1b</span><h2 id="sN">Nguồn 5 V cho hai AMS1117 (LM2596 số 1)</h2></div>
+    <p class="note">Module hạ áp <b>LM2596 số 1 chỉnh ra 5,3 V</b>, cấp cho ray + dưới. Ray 5 V chỉ nuôi hai mạch <b>AMS1117-3.3</b>: số 1 cho màn TFT (bước 4), số 2 cho ESP32 (bước 1c). Relay có nguồn 5 V riêng (LM2596 số 2, bước 1d), nên lúc cuộn relay hút không kéo tụt nguồn của màn và ESP32. Module LM2596 chỉnh 3,3 V trước đây <b>không dùng nữa</b>. Không nối ray 5 V vào chân nào của ESP32.</p>
     <div class="fig" id="figN1"></div>
     <div class="fig" id="figN2"></div>
-    <div class="callout"><b>Chỉnh LM2596 ra 5,3 V bằng đồng hồ trước khi nối dây N3</b> (cho phép 5,2–5,5 V, không quá 6 V vì relay 5 V). Không chỉnh thấp hơn 5,0 V: AMS1117 cần đầu vào từ khoảng 4,5 V trở lên mới giữ được 3,3 V, để dư một chút thì lúc relay hút làm áp tụt, màn và ESP32 vẫn đủ điện. Dây N1 lấy ở cọc V+ (cùng cọc với dây 5), dây N2 vào cầu đấu V−.</div>
-    <div class="callout"><b>Tụ lọc C3</b> (470 µF, 10 V trở lên) cắm giữa ray + dưới (5 V) và ray − dưới, gần chỗ cắm relay, để ray 5 V không tụt lúc relay hút. Chân dài (+) vào 5 V.</div>
+    <div class="callout"><b>Chỉnh LM2596 số 1 ra 5,3 V bằng đồng hồ trước khi nối dây N3</b> (cho phép 5,0–5,5 V). Không chỉnh thấp hơn 5,0 V: AMS1117 cần đầu vào từ khoảng 4,5 V trở lên mới giữ được 3,3 V. Dây N1 lấy ở cọc V+ (cùng cọc với dây 5), dây N2 vào cầu đấu V−.</div>
+    <div class="callout"><b>Tụ lọc C3</b> (470 µF, 10 V trở lên) cắm giữa ray + dưới (5 V) và ray − dưới, gần hai AMS1117, để ray 5 V không tụt lúc ESP32 phát Wi-Fi. Chân dài (+) vào 5 V.</div>
   </section>
 
   <section class="sheet" aria-labelledby="sM">
@@ -202,11 +202,19 @@ ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14
     <div class="callout">AMS1117 chịu tối đa khoảng 0,8–1 A, đủ cho ESP32 và cảm biến. Lúc chạy nó ấm lên (tỏa khoảng (5,3 − 3,3) × 0,3 A ≈ 0,6 W) là bình thường; nóng không sờ được là quá tải hoặc chập.</div>
   </section>
 
+  <section class="sheet" aria-labelledby="sR">
+    <div class="sheet-head"><span class="step">BƯỚC 1d</span><h2 id="sR">Nguồn 5 V riêng cho relay (LM2596S số 2)</h2></div>
+    <p class="note">Module hạ áp <b>LM2596S số 2 chỉnh ra 5,0–5,5 V</b>, chỉ nuôi cuộn dây relay. Đầu vào lấy ở nguồn tổ ong như LM2596 số 1. Đầu ra nối <b>thẳng</b> vào DC+ và DC− của relay, không qua ray breadboard.</p>
+    <div class="fig" id="figK1"></div>
+    <div class="callout"><b>Chỉnh LM2596S số 2 ra 5,0–5,5 V trước khi nối dây K3</b>, không quá 6 V (relay 5 V, thân relay ghi <code>SRD-05VDC</code>). Dây K1 lấy ở cọc V+ (cùng cọc với dây 5, N1), dây K2 vào cầu đấu V−.</div>
+    <div class="callout">GND của relay (dây K4) chung với GND ESP32 qua cầu đấu V−: OUT− và IN− của LM2596 nối liền nhau trong module, IN− đã về cầu đấu (dây K2), cầu đấu nối ray GND (dây 11). Thiếu GND chung thì ESP32 không kéo được chân IN.</div>
+  </section>
+
   <section class="sheet" aria-labelledby="sB">
     <div class="sheet-head"><span class="step">BƯỚC 2</span><h2 id="sB">Điều khiển relay</h2></div>
-    <p class="note">Module relay 1 kênh 6 chân: 3 chân điều khiển <code>DC+</code>, <code>DC−</code>, <code>IN</code> ở một đầu, 3 cực vít <code>NO</code>, <code>COM</code>, <code>NC</code> ở đầu kia. Bước này đấu 3 chân điều khiển; 3 cực vít đã đấu ở bước 1.</p>
+    <p class="note">Module relay 1 kênh 6 chân: 3 chân điều khiển <code>DC+</code>, <code>DC−</code>, <code>IN</code> ở một đầu, 3 cực vít <code>NO</code>, <code>COM</code>, <code>NC</code> ở đầu kia. Bước này đấu 3 chân điều khiển: DC+ và DC− lấy từ LM2596S số 2 (dây K3, K4, bước 1d), IN nối GPIO5. 3 cực vít đã đấu ở bước 1.</p>
     <div class="fig" id="figB"></div>
-    <div class="callout"><b>DC+ phải lấy ray 5 V</b> (relay 5 V, thân relay ghi <code>SRD-05VDC</code>; không cấp 12 V). Nếu module có jumper <b>H/L</b> (chọn kiểu kích), gạt sang <b>L</b>: firmware đang đặt <code>HEATER_ACTIVE_HIGH 0</code> và kéo IN xuống 0 V để bật, thả nổi để tắt, nên relay nhả được dù ESP32 chỉ ra 3,3 V. Nếu bạn gạt sang H thì phải đổi thành <code>HEATER_ACTIVE_HIGH 1</code>.</div>
+    <div class="callout"><b>DC+ lấy 5 V từ LM2596S số 2</b> (relay 5 V, thân relay ghi <code>SRD-05VDC</code>; không cấp 12 V). Nếu module có jumper <b>H/L</b> (chọn kiểu kích), gạt sang <b>L</b>: firmware đang đặt <code>HEATER_ACTIVE_HIGH 0</code> và kéo IN xuống 0 V để bật, thả nổi để tắt, nên relay nhả được dù ESP32 chỉ ra 3,3 V. Nếu bạn gạt sang H thì phải đổi thành <code>HEATER_ACTIVE_HIGH 1</code>.</div>
   </section>
 
   <section class="sheet" aria-labelledby="sC">
@@ -260,7 +268,8 @@ ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14
     <ol class="checks">
       <li><b>Chỉnh nguồn tổ ong trước.</b> Tháo dây 5 khỏi relay COM. Cắm phích, đo V+ với V− bằng đồng hồ, vặn <b>V-ADJ</b> về khoảng <b>12 V</b> (không quá 13,5 V). Rút phích, lắp lại dây 5.</li>
       <li><b>Đúng PTC 12 V.</b> Đo hai chân PTC (đã tháo khỏi mạch): vài Ω tới khoảng 10 Ω. Ra hàng nghìn Ω là bản 220 V, không dùng được.</li>
-      <li><b>Chỉnh LM2596 ra 5,3 V.</b> Tháo dây N3 khỏi ray 5 V. Đo OUT+ với OUT− của LM2596, vặn tới <b>5,3 V</b> (cho phép 5,2–5,5 V). Rút phích, lắp lại dây N3.</li>
+      <li><b>Chỉnh LM2596 số 1 ra 5,3 V.</b> Tháo dây N3 khỏi ray 5 V. Đo OUT+ với OUT− của LM2596 số 1, vặn tới <b>5,3 V</b> (cho phép 5,0–5,5 V). Rút phích, lắp lại dây N3.</li>
+      <li><b>Chỉnh LM2596S số 2 ra 5,0–5,5 V.</b> Tháo dây K3 khỏi relay DC+. Đo OUT+ với OUT− của LM2596S số 2, vặn tới <b>5,0–5,5 V</b>. Rút phích, lắp lại dây K3.</li>
       <li><b>Đo hai AMS1117.</b> Tháo dây A3 khỏi chân 3V3 và dây T1, T8 khỏi màn. Cắm phích nguồn tổ ong, đo VOUT với GND của từng AMS1117: phải <b>3,25–3,35 V</b>. Rút phích, lắp lại dây.</li>
       <li><b>Không chập nguồn.</b> Đồng hồ để thang Ω (nguồn tổ ong và USB đều rút): ray 3,3 V với ray GND, ray 5 V với ray GND, VOUT của AMS1117 số 1 với GND không được gần 0 Ω.</li>
       <li><b>Relay đang nhả.</b> Đo thông mạch COM với NO: phải <b>hở</b>.</li>
@@ -279,7 +288,7 @@ ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14
         <li>U chỉ khoảng 5 V khi bật: relay COM đang lấy nhầm ray 5 V thay vì cọc V+ nguồn tổ ong.</li>
         <li>U đủ 13–15 V mà I chỉ vài mA: PTC bản 220 V, hoặc dây PTC về V− bị hở.</li>
         <li>I tụt dần, breadboard ấm lên: mạch PTC đang đi qua breadboard hoặc dây jumper.</li>
-        <li>Relay không kêu: DC+ chưa nối 5 V (dây 12), jumper H/L đang ở H, hoặc ESP32 chưa có nguồn.</li>
+        <li>Relay không kêu: DC+ chưa có 5 V từ LM2596S số 2 (dây K3), thiếu GND chung (dây K2, 11), jumper H/L đang ở H, hoặc ESP32 chưa có nguồn.</li>
         <li>INA219 không thấy: đảo nhầm SDA/SCL, hoặc thiếu dây GND.</li>
         <li>AMS1117 hoặc LM2596 nóng, kêu: chân 3V3 đang nhận hai nguồn (còn cắm USB, còn dây L3 từ LM2596 3,3 V cũ, hoặc chân 5V cũng đang được cấp), ray bị chập, hoặc tụ cắm ngược.</li>
         <li>Màn TFT trắng xoá: sai CS/DC/RESET, nhầm SDI với SDO, hoặc GND màn không chung với GND ESP32. Màn tối hẳn: chân LED chưa nối VOUT của AMS1117 số 1.</li>
@@ -288,7 +297,7 @@ ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14
         <li>Nhiệt độ −127 °C: thiếu điện trở R1 4,7 kΩ hoặc dây vàng chưa vào GPIO7.</li>
         <li>Mực nước "mất sóng âm": HC-SR04 chưa có 3,3 V hoặc là loại chỉ chạy 5 V, nhầm TRIG với ECHO, cảm biến bị nghiêng, hoặc miệng bình hẹp.</li>
         <li>INA219 báo U ≈ 1 V khi PTC tắt, hoặc đo sai: thiếu dây 11 (GND chung giữa cầu đấu V− và ESP32).</li>
-        <li>Màn báo "Sut nguon, ESP khoi dong lai": ray 5 V tụt dưới khoảng 4,6 V lúc relay hút (chỉnh LM2596 lên 5,3 V, thêm tụ C3), thiếu tụ C1, hoặc dòng PTC chạy chung dây GND với ESP32 (dây 9, 10 phải đi riêng về cầu đấu V−).</li>
+        <li>Màn báo "Sut nguon, ESP khoi dong lai": ray 5 V của hai AMS1117 tụt dưới khoảng 4,6 V (chỉnh LM2596 số 1 lên 5,3 V, thêm tụ C3; relay phải lấy LM2596S số 2 riêng, không cắm vào ray 5 V), thiếu tụ C1, hoặc dòng PTC chạy chung dây GND với ESP32 (dây 9, 10 phải đi riêng về cầu đấu V−).</li>
         <li>Màn TFT có sọc nhiễu: dây SPI quá dài, hạ <code>TFT_SPI_HZ</code> xuống 20 MHz.</li>
       </ul>
     </div>
@@ -309,18 +318,20 @@ const WIRES = [
   { n: 9, from: 'PTC chân 2', to: 'Cầu đấu V−', c: 'gnd', thick: true, cname: 'Đen, dây to' },
   { n: 10, from: 'Cầu đấu V−', to: 'Nguồn tổ ong V−', c: 'gnd', thick: true, cname: 'Đen, dây to' },
   { n: 11, from: 'Cầu đấu V−', to: 'Ray − dưới (GND)', c: 'gnd', note: 'GND chung, bắt buộc' },
-  { g: 'Bước 1b · Nguồn 5 V (LM2596)', n: 'N1', from: 'Nguồn tổ ong V+', to: 'LM2596 IN+', c: '12v', cname: 'Đỏ', note: 'Cùng cọc với dây 5' },
-  { n: 'N2', from: 'Cầu đấu V−', to: 'LM2596 IN−', c: 'gnd', note: 'Cùng cầu đấu với dây 9, 10, 11' },
-  { n: 'N3', from: 'LM2596 OUT+ (5,3 V)', to: 'Ray + dưới (5 V)', c: '5v', note: 'Chỉnh ra 5,3 V trước khi nối' },
-  { n: 'N4', from: 'LM2596 OUT−', to: 'Ray − dưới (GND)', c: 'gnd' },
-  { n: 'C3', from: 'Ray + dưới (5 V)', to: 'Ray − dưới (GND)', cap: '470 µF', note: 'Chân (−) vào GND, gần relay' },
+  { g: 'Bước 1b · Nguồn 5 V cho AMS1117 (LM2596 số 1)', n: 'N1', from: 'Nguồn tổ ong V+', to: 'LM2596 số 1 IN+', c: '12v', cname: 'Đỏ', note: 'Cùng cọc với dây 5' },
+  { n: 'N2', from: 'Cầu đấu V−', to: 'LM2596 số 1 IN−', c: 'gnd', note: 'Cùng cầu đấu với dây 9, 10, 11' },
+  { n: 'N3', from: 'LM2596 số 1 OUT+ (5,3 V)', to: 'Ray + dưới (5 V)', c: '5v', note: 'Chỉnh ra 5,3 V trước khi nối' },
+  { n: 'N4', from: 'LM2596 số 1 OUT−', to: 'Ray − dưới (GND)', c: 'gnd' },
+  { n: 'C3', from: 'Ray + dưới (5 V)', to: 'Ray − dưới (GND)', cap: '470 µF', note: 'Chân (−) vào GND, gần hai AMS1117' },
   { g: 'Bước 1c · Nguồn 3,3 V cho ESP32 (AMS1117 số 2)', n: 'A1', from: 'Ray + dưới (5 V)', to: 'AMS1117 số 2 VIN', c: '5v' },
   { n: 'A2', from: 'Ray − dưới (GND)', to: 'AMS1117 số 2 GND', c: 'gnd' },
   { n: 'A3', from: 'AMS1117 số 2 VOUT (3,3 V)', to: 'ESP32 3V3', c: '3v3', note: 'Nguồn duy nhất của chân 3V3' },
   { n: 'C1', from: 'Ray + trên (3,3 V)', to: 'Ray − trên (GND)', cap: '470–1000 µF', note: 'Chân (−) vào GND, gần chân 3V3 ESP32' },
-  { g: 'Bước 2 · Điều khiển relay', n: 12, from: 'Ray + dưới (5 V)', to: 'Relay DC+', c: '5v', note: 'Relay cần 5 V' },
-  { n: 13, from: 'Ray − (GND)', to: 'Relay DC−', c: 'gnd' },
-  { n: 14, from: 'ESP32 GPIO5', to: 'Relay IN', c: 'relay' },
+  { g: 'Bước 1d · Nguồn 5 V riêng cho relay (LM2596S số 2)', n: 'K1', from: 'Nguồn tổ ong V+', to: 'LM2596S số 2 IN+', c: '12v', cname: 'Đỏ', note: 'Cùng cọc với dây 5, N1' },
+  { n: 'K2', from: 'Cầu đấu V−', to: 'LM2596S số 2 IN−', c: 'gnd', note: 'GND chung với ESP32' },
+  { n: 'K3', from: 'LM2596S số 2 OUT+ (5,0–5,5 V)', to: 'Relay DC+', c: '5v', note: 'Chỉnh điện áp trước khi nối' },
+  { n: 'K4', from: 'LM2596S số 2 OUT−', to: 'Relay DC−', c: 'gnd' },
+  { g: 'Bước 2 · Điều khiển relay', n: 14, from: 'ESP32 GPIO5', to: 'Relay IN', c: 'relay' },
   { g: 'Bước 3 · INA219', n: 15, from: 'Ray + trên (3,3 V)', to: 'INA219 VCC', c: '3v3' },
   { n: 16, from: 'Ray − (GND)', to: 'INA219 GND', c: 'gnd' },
   { n: 17, from: 'ESP32 GPIO17', to: 'INA219 SDA', c: 'sda' },
@@ -400,8 +411,8 @@ const figs = {
   figB: ladder({
     module: 'Module relay 6 chân', sub: 'đầu điều khiển · jumper H/L ở L', label: 'Bước 2: dây điều khiển relay',
     rows: [
-      { src: 'Ray + dưới (5 V)', pin: 'DC+', c: '5v', n: 12 },
-      { src: 'Ray − (GND)', pin: 'DC−', c: 'gnd', n: 13 },
+      { src: 'LM2596S số 2 · OUT+', pin: 'DC+', c: '5v', n: 'K3' },
+      { src: 'LM2596S số 2 · OUT−', pin: 'DC−', c: 'gnd', n: 'K4' },
       { src: 'ESP32 · GPIO5', pin: 'IN', c: 'relay', n: 14 },
     ],
   }),
@@ -449,17 +460,24 @@ const figs = {
 };
 
 figs.figN1 = ladder({
-  module: 'LM2596', sub: 'chỉnh ra 5,3 V', label: 'Bước 1b: nguồn tổ ong cấp vào LM2596',
+  module: 'LM2596 số 1', sub: 'chỉnh ra 5,3 V', label: 'Bước 1b: nguồn tổ ong cấp vào LM2596 số 1',
   rows: [
     { src: 'Nguồn tổ ong · V+', pin: 'IN+', c: '12v', n: 'N1' },
     { src: 'Cầu đấu V−', pin: 'IN−', c: 'gnd', n: 'N2' },
   ],
 });
 figs.figN2 = ladder({
-  module: 'Breadboard', sub: 'ray 5 V: relay + 2 AMS1117', label: 'Bước 1b: LM2596 cấp 5 V cho ray dưới',
+  module: 'Breadboard', sub: 'ray 5 V: hai AMS1117', label: 'Bước 1b: LM2596 số 1 cấp 5 V cho ray dưới',
   rows: [
-    { src: 'LM2596 · OUT+', pin: 'Ray + dưới (5 V)', c: '5v', n: 'N3' },
-    { src: 'LM2596 · OUT−', pin: 'Ray − dưới (GND)', c: 'gnd', n: 'N4' },
+    { src: 'LM2596 số 1 · OUT+', pin: 'Ray + dưới (5 V)', c: '5v', n: 'N3' },
+    { src: 'LM2596 số 1 · OUT−', pin: 'Ray − dưới (GND)', c: 'gnd', n: 'N4' },
+  ],
+});
+figs.figK1 = ladder({
+  module: 'LM2596S số 2', sub: 'chỉnh ra 5,0–5,5 V, chỉ cho relay', label: 'Bước 1d: nguồn tổ ong cấp vào LM2596S số 2',
+  rows: [
+    { src: 'Nguồn tổ ong · V+', pin: 'IN+', c: '12v', n: 'K1' },
+    { src: 'Cầu đấu V−', pin: 'IN−', c: 'gnd', n: 'K2' },
   ],
 });
 figs.figP2a = ladder({
@@ -519,7 +537,7 @@ figs.figA = svg(330, `
 for (const [id, html] of Object.entries(figs)) document.getElementById(id).innerHTML = html;
 
 // Bảng dây + đánh dấu đã đấu (lưu trong trình duyệt). Khoá v2: bản có màn TFT.
-const KEY = 'so-do-dau-day-done-v6'; // v6: nguồn 5 V + 2 AMS1117, có HC-SR04
+const KEY = 'so-do-dau-day-done-v7'; // v7: thêm LM2596S số 2 riêng cho relay
 let done = new Set();
 try { done = new Set(JSON.parse(localStorage.getItem(KEY) || '[]')); } catch { /* bỏ qua */ }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify([...done])); } catch { /* bỏ qua */ } };
