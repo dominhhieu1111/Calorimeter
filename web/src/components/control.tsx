@@ -32,6 +32,7 @@ const DEVICE_REASONS: Record<string, string> = {
   bad_value: 'giá trị không hợp lệ',
   no_level: 'HC-SR04 chưa đo được khoảng cách',
   too_low: 'cột nước quá thấp, hãy hiệu chuẩn bình rỗng trước',
+  too_close: 'cảm biến chỉ đo được dưới 8 cm: gắn cảm biến trên nắp, hướng thẳng xuống đáy bình rỗng rồi bấm lại',
 };
 const MISSING: Record<MissingInput, string> = {
   mass: 'khối lượng nước',

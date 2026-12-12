@@ -107,7 +107,13 @@
 #define US_ECHO_TIMEOUT_US 25000   // 25 ms ≈ 4,3 m
 #define US_ECHO_STUCK_US 300000    // ECHO cao liên tục > 300 ms: coi là kẹt (bản clone giữ tới ~200 ms khi mất vọng)
 #define US_LOST_HOLD_MS 5000       // mất tiếng vọng < 5 s: giữ số đo cũ, chưa báo mất sóng
-#define US_JUMP_MAX_CM 3.0f        // lượt chỉ có 1 mẫu hợp lệ: nhận nếu lệch số cũ <= 3 cm
+#define US_JUMP_MAX_CM 3.0f        // ít mẫu hợp lệ: chỉ nhận nếu lệch số cũ <= 3 cm
+#define US_WINDOW 9                // lấy trung vị 9 lần đo gần nhất (khoảng 0,6 s): một lần đo nhảy bậy không ảnh hưởng
+#define US_WINDOW_MS 1500          // chỉ dùng mẫu trong 1,5 s gần nhất
+#define US_MIN_SAMPLES 4           // cần ít nhất 4 mẫu trong cửa sổ
+#define US_MIN_CM 2.0f             // HC-SR04 không đo được gần hơn 2 cm
+#define US_MAX_CM 150.0f           // xa hơn thế trong bình là tiếng vọng lạc
+#define US_CAL_EMPTY_MIN_CM 8.0f   // "bình rỗng" mà đo dưới 8 cm: cảm biến đang chĩa vào vật gì gần, không lưu
 #define WIFI_CONNECT_TIMEOUT_MS 15000
 #define WIFI_BACKOFF_MIN_MS 1000
 #define MQTT_BACKOFF_MIN_MS 2000
@@ -154,7 +160,6 @@
 #define MIN_TANK_HEIGHT_CM 2.0f
 #define LEVEL_PUBLISH_DELTA_PCT 0.5f  // mực nước đổi >= 0,5 % → gửi ngay, web thấy nước dâng
 #define LEVEL_PUBLISH_MIN_MS 500      // nhưng không quá 2 bản tin/giây
-#define SOUND_SPEED_CM_PER_US 0.0343f  // ~20 °C
 
 // ------------------------------- NHẬT KÝ ------------------------------------
 // Serial của ESP32 có khoá nội bộ nên gọi từ 2 task vẫn an toàn.
@@ -247,6 +252,9 @@ static bool usWaiting = false;
 static uint32_t usPingStartUs = 0, usLastPingMs = 0;
 static float usSamples[3];
 static uint8_t usSampleCount = 0;
+static float usRing[US_WINDOW];      // khoảng cách các lần đo hợp lệ gần nhất (cm)
+static uint32_t usRingMs[US_WINDOW]; // lúc đo, millis()
+static uint8_t usRingPos = 0;
 static float distanceCm = NAN, levelPct = NAN, levelCm = NAN;
 static float sensorToBottomCm = SENSOR_TO_BOTTOM_CM, tankHeightCm = TANK_HEIGHT_CM;
 static float lastSentLevelPct = NAN;
@@ -596,8 +604,11 @@ void IRAM_ATTR onEchoChange() {
   }
 }
 
-static float median3(float a, float b, float c) {
-  return fmaxf(fminf(a, b), fminf(fmaxf(a, b), c));
+// Tốc độ âm (cm/µs) theo nhiệt độ không khí: v = 331,3 + 0,606·T (m/s). Không khí trong bình kín phía trên
+// mặt nước gần bằng nhiệt độ nước, nên dùng số đo DS18B20; chưa có thì lấy 25 °C. Sai 10 °C là lệch khoảng 1,8 %.
+static float soundSpeedCmPerUs() {
+  const float t = isValidNumber(temperatureC) ? constrain(temperatureC, 0.0f, 90.0f) : 25.0f;
+  return (331.3f + 0.606f * t) / 10000.0f;
 }
 
 // Đoán nguyên nhân mất sóng từ số đếm của chu kỳ hiện tại (lỗi nào nhiều nhất).
@@ -613,19 +624,27 @@ static const char *usDiagnosis() {
   return "Tieng vong qua gan (< 2 cm) hoac nhieu: nang cam bien len, tach xa day nguon";
 }
 
-// Kết thúc 1 lượt 3 lần đo: lấy trung vị (cần >= 2 mẫu hợp lệ, hoặc 1 mẫu sát số cũ).
-// Mất tiếng vọng thoáng qua thì giữ số cũ; quá US_LOST_HOLD_MS mới báo mất sóng.
+// Sau mỗi 3 lần phát: khoảng cách = trung vị các lần đo hợp lệ trong 1,5 s gần nhất (tối đa 9 lần).
+// Ít mẫu thì chỉ nhận khi sát số cũ. Mất tiếng vọng thoáng qua thì giữ số cũ; quá US_LOST_HOLD_MS mới báo mất sóng.
 static void finishUltrasonicRound() {
-  float valid[3];
-  uint8_t n = 0;
-  for (uint8_t k = 0; k < 3; k++) if (isValidNumber(usSamples[k])) valid[n++] = usSamples[k];
   usSampleCount = 0;
-
   const uint32_t nowMs = millis();
+  float v[US_WINDOW];
+  uint8_t n = 0;
+  for (uint8_t k = 0; k < US_WINDOW; k++) {
+    if (!isValidNumber(usRing[k]) || nowMs - usRingMs[k] > US_WINDOW_MS) continue;
+    uint8_t j = n++;
+    while (j > 0 && v[j - 1] > usRing[k]) {  // chèn theo thứ tự tăng dần
+      v[j] = v[j - 1];
+      j--;
+    }
+    v[j] = usRing[k];
+  }
   float d = NAN;
-  if (n == 3) d = median3(valid[0], valid[1], valid[2]);
-  else if (n == 2) d = (valid[0] + valid[1]) / 2.0f;
-  else if (n == 1 && isValidNumber(distanceCm) && fabsf(valid[0] - distanceCm) <= US_JUMP_MAX_CM) d = valid[0];
+  if (n > 0) {
+    const float med = n % 2 ? v[n / 2] : (v[n / 2 - 1] + v[n / 2]) / 2.0f;
+    if (n >= US_MIN_SAMPLES || (isValidNumber(distanceCm) && fabsf(med - distanceCm) <= US_JUMP_MAX_CM)) d = med;
+  }
 
   if (!isValidNumber(d)) {
     if (!usLost && nowMs - usLastGoodMs >= US_LOST_HOLD_MS) {
@@ -655,8 +674,12 @@ static void serviceUltrasonic(uint32_t now) {
     bool done = false;
     if (echoReady) {
       const uint32_t width = echoWidthUs;
-      if (width >= 116 && width <= US_ECHO_TIMEOUT_US) {
-        sample = width * SOUND_SPEED_CM_PER_US / 2.0f;  // >= 2 cm
+      const float cm = width * soundSpeedCmPerUs() / 2.0f;
+      if (width <= US_ECHO_TIMEOUT_US && cm >= US_MIN_CM && cm <= US_MAX_CM) {
+        sample = cm;
+        usRing[usRingPos] = cm;
+        usRingMs[usRingPos] = millis();
+        usRingPos = (usRingPos + 1) % US_WINDOW;
         usStatOk++;
       } else {
         usStatBad++;
@@ -714,7 +737,7 @@ static const char *errorText(const char *code) {
   if (!code[0]) return "";
   if (strcmp(code, "over_temp") == 0) return "Qua nhiet, da tat PTC";
   if (strcmp(code, "relay_stuck") == 0) return "Relay bi dinh";
-  if (strcmp(code, "no_current") == 0) return "Bat PTC nhung khong co dong";
+  if (strcmp(code, "no_current") == 0) return "PTC bat ma khong co dong";
   if (strcmp(code, "temp_sensor") == 0) return "Mat DS18B20 (GPIO7)";
   if (strcmp(code, "ina219") == 0) return "Mat INA219";
   if (strcmp(code, "level_sensor") == 0) return "HC-SR04 mat song";
@@ -941,6 +964,9 @@ void handleCommand(const char *json, size_t len) {
     if (!isValidNumber(distanceCm)) {
       LOGI("CMD", "Tu choi cal_empty: HC-SR04 chua do duoc");
       setAck(id, false, "no_level");
+    } else if (distanceCm < US_CAL_EMPTY_MIN_CM) {
+      LOGI("CMD", "Tu choi cal_empty: chi do duoc %.1f cm, cam bien dang chia vao vat gan hoac chua gan tren nap", distanceCm);
+      setAck(id, false, "too_close");
     } else {
       sensorToBottomCm = distanceCm;
       tankPrefs.putFloat("empty", sensorToBottomCm);
@@ -1323,6 +1349,7 @@ void setup() {
 
   pinMode(PIN_US_TRIG, OUTPUT);
   digitalWrite(PIN_US_TRIG, LOW);
+  for (float &d : usRing) d = NAN;  // chưa có lần đo nào
   pinMode(PIN_US_ECHO, INPUT_PULLDOWN);  // dây hở thì đọc LOW chắc chắn, không bắt nhiễu thành xung giả
   attachInterrupt(digitalPinToInterrupt(PIN_US_ECHO), onEchoChange, CHANGE);
 
@@ -1340,6 +1367,11 @@ void setup() {
   tankPrefs.begin("tank", false);
   sensorToBottomCm = tankPrefs.getFloat("empty", SENSOR_TO_BOTTOM_CM);
   tankHeightCm = tankPrefs.getFloat("full", TANK_HEIGHT_CM);
+  // Mốc "bình rỗng" cũ lưu sai (dưới 8 cm): bỏ, dùng mặc định cho tới khi hiệu chuẩn lại.
+  if (sensorToBottomCm < US_CAL_EMPTY_MIN_CM) {
+    LOGI("BINH", "Moc binh rong %.1f cm khong hop ly, dung mac dinh %.1f cm: hay hieu chuan lai", sensorToBottomCm, SENSOR_TO_BOTTOM_CM);
+    sensorToBottomCm = SENSOR_TO_BOTTOM_CM;
+  }
   coastS = constrain(tankPrefs.getFloat("coast", TARGET_COAST_DEFAULT_S), TARGET_COAST_MIN_S, TARGET_COAST_MAX_S);
   targetC = tankPrefs.getFloat("target", NAN);
   if (!(targetC >= TARGET_MIN_C && targetC <= TARGET_MAX_C)) targetC = NAN;

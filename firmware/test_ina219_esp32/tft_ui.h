@@ -187,6 +187,29 @@ static void textCenter(Adafruit_GFX &g, int16_t cx, int16_t y, const char *s, co
   g.setFont(f); text(g, cx - textW(g, s) / 2, y, s, f, c);
 }
 
+// Chữ trong khung rộng maxW: thử chữ đậm, không vừa thì chữ thường, vẫn không vừa thì cắt bớt và thêm "..".
+// Trả về font đã dùng; out nhận chuỗi thực sự vẽ.
+static const GFXfont *fitText(Adafruit_GFX &g, const char *s, int16_t maxW, char *out, size_t outSize) {
+  snprintf(out, outSize, "%s", s);
+  static const GFXfont *const fonts[] = {&FreeSansBold9pt7b, &FreeSans9pt7b};
+  for (const GFXfont *f : fonts) {
+    g.setFont(f);
+    if (textW(g, out) <= maxW) return f;
+  }
+  size_t len = strlen(out);
+  while (len > 0) {
+    out[--len] = '\0';
+    while (len > 0 && out[len - 1] == ' ') out[--len] = '\0';
+    char trial[64];
+    snprintf(trial, sizeof(trial), "%s..", out);
+    if (textW(g, trial) <= maxW) {
+      snprintf(out, outSize, "%s", trial);
+      break;
+    }
+  }
+  return &FreeSans9pt7b;
+}
+
 // Font 7-bit không có ký tự "°": vẽ vòng tròn nhỏ.
 static void degree(Adafruit_GFX &g, int16_t x, int16_t y, int16_t r, uint16_t c) {
   g.drawCircle(x, y, r, c);
@@ -316,7 +339,9 @@ static void drawFooter(const TftData &d) {
   // thông báo ngắn (ví dụ "Da reset do") đè lên cả dải
   if (noticeText[0] && (int32_t)(noticeUntil - now) > 0) {
     g.fillRoundRect(0, 2, B_FOOT.w, 36, 10, C_ORANGE);
-    textCenter(g, B_FOOT.w / 2, 26, noticeText, &FreeSansBold9pt7b, C_BG);
+    char shown[64];
+    const GFXfont *f = fitText(g, noticeText, B_FOOT.w - 16, shown, sizeof(shown));
+    textCenter(g, B_FOOT.w / 2, 26, shown, f, C_BG);
     push(cvFoot, B_FOOT);
     return;
   }
@@ -325,7 +350,9 @@ static void drawFooter(const TftData &d) {
     bool blink = (now / 500) % 2;
     g.fillRoundRect(0, 2, B_FOOT.w, 36, 10, blink ? rgb(90, 28, 24) : rgb(60, 22, 20));
     text(g, 12, 25, "LOI", &FreeSansBold9pt7b, C_RED);
-    text(g, 52, 25, d.error, &FreeSansBold9pt7b, C_TEXT);
+    char shown[64];
+    const GFXfont *f = fitText(g, d.error, B_FOOT.w - 52 - 10, shown, sizeof(shown));  // không tràn viền phải
+    text(g, 52, 25, shown, f, C_TEXT);
     push(cvFoot, B_FOOT);
     return;
   }
