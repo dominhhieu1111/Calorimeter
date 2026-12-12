@@ -11,4 +11,4 @@ App mở bảng điều khiển của bình: xem nhiệt độ, U, I, P, mực n
 
 **Cập nhật:** web đổi thì app tự đổi theo. Khi cài file `.apk` mới hơn, gỡ bản cũ trước.
 
-**iPhone:** mở [trang web](https://binh-nhiet-luong-ke.onrender.com) bằng Safari → Chia sẻ → **Thêm vào MH chính**.
+**iPhone:** mở [trang web](https://binh-nhiet-luong-ke-fgrj.onrender.com) bằng Safari → Chia sẻ → **Thêm vào MH chính**.
