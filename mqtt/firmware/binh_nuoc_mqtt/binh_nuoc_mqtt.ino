@@ -762,7 +762,7 @@ void updateDisplay() {
       char l1[40], l2[40];
       snprintf(l1, sizeof(l1), "WiFi: %s", portalSsid);
       snprintf(l2, sizeof(l2), "MK: %s", portalPass);
-      tftUiMessage("CAI WIFI BANG DIEN THOAI", l1, l2, "Mo: 192.168.4.1", "Ket noi WiFi tren roi mo dia chi bang trinh duyet");
+      tftUiMessage("CAI WIFI BANG DIEN THOAI", l1, l2, "Mo: 192.168.4.1", "Vao WiFi tren, mo 192.168.4.1 bang trinh duyet");
     }
     return;
   }

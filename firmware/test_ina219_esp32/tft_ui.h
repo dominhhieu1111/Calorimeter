@@ -187,14 +187,14 @@ static void textCenter(Adafruit_GFX &g, int16_t cx, int16_t y, const char *s, co
   g.setFont(f); text(g, cx - textW(g, s) / 2, y, s, f, c);
 }
 
-// Chữ trong khung rộng maxW: thử chữ đậm, không vừa thì chữ thường, vẫn không vừa thì cắt bớt và thêm "..".
-// Trả về font đã dùng; out nhận chuỗi thực sự vẽ.
-static const GFXfont *fitText(Adafruit_GFX &g, const char *s, int16_t maxW, char *out, size_t outSize) {
+// Chữ trong khung rộng maxW: thử lần lượt từ chữ to (big: đậm 12pt) xuống đậm 9pt rồi chữ thường 9pt;
+// vẫn không vừa thì cắt bớt và thêm "..". Trả về font đã dùng; out nhận chuỗi thực sự vẽ.
+static const GFXfont *fitText(Adafruit_GFX &g, const char *s, int16_t maxW, char *out, size_t outSize, bool big = false) {
   snprintf(out, outSize, "%s", s);
-  static const GFXfont *const fonts[] = {&FreeSansBold9pt7b, &FreeSans9pt7b};
-  for (const GFXfont *f : fonts) {
-    g.setFont(f);
-    if (textW(g, out) <= maxW) return f;
+  static const GFXfont *const fonts[] = {&FreeSansBold12pt7b, &FreeSansBold9pt7b, &FreeSans9pt7b};
+  for (uint8_t k = big ? 0 : 1; k < 3; k++) {
+    g.setFont(fonts[k]);
+    if (textW(g, out) <= maxW) return fonts[k];
   }
   size_t len = strlen(out);
   while (len > 0) {
@@ -500,15 +500,23 @@ static void tftUiMessage(const char *title, const char *l1, const char *l2, cons
   using namespace tftui;
   if (!ready) return;
   tft.fillScreen(C_BG);
+  char shown[64];
+  const GFXfont *f;
+  // Mọi dòng tự thu nhỏ chữ / cắt bớt cho vừa khung, không tràn viền.
   tft.fillRoundRect(8, 8, 304, 40, 10, C_ORANGE);
-  textCenter(tft, W / 2, 34, title, &FreeSansBold12pt7b, C_BG);
+  f = fitText(tft, title, 304 - 16, shown, sizeof(shown), true);
+  textCenter(tft, W / 2, f == &FreeSansBold12pt7b ? 36 : 34, shown, f, C_BG);
   const char *lines[3] = {l1, l2, l3};
   for (int k = 0; k < 3; k++) {
     if (!lines[k] || !lines[k][0]) continue;
     tft.fillRoundRect(8, 58 + k * 50, 304, 42, 10, C_CARD);
-    text(tft, 20, 86 + k * 50, lines[k], &FreeSansBold12pt7b, C_TEXT);
+    f = fitText(tft, lines[k], 304 - 24, shown, sizeof(shown), true);
+    text(tft, 20, f == &FreeSansBold12pt7b ? 87 + k * 50 : 85 + k * 50, shown, f, C_TEXT);
   }
-  if (foot && foot[0]) textCenter(tft, W / 2, 230, foot, &FreeSans9pt7b, C_MUTED);
+  if (foot && foot[0]) {
+    f = fitText(tft, foot, W - 12, shown, sizeof(shown));
+    textCenter(tft, W / 2, 231, shown, f, C_MUTED);
+  }
 }
 
 // Giữ cho sketch cũ biên dịch được: màn không còn vẽ biểu đồ nhiệt độ (xem trên web/app).
