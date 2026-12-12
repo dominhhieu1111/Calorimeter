@@ -119,6 +119,7 @@ kbd {
   border-radius: var(--radius-sm); background: #F6DDD7; color: #8E2D1C; font-size: 14px;
 }
 .banner .btn { margin-left: auto; }
+.banner--muted { background: #EFE9E1; color: #5B5147; }
 
 .grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 18px; }
 .span-4 { grid-column: span 4; }

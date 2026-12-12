@@ -97,7 +97,7 @@ Cần `secrets.h` thật mới biên dịch được (thiếu thì `#error "Chua
 - `lib/run.js`: mỗi lần PTC chuyển TẮT → BẬT là một **lần đo** mới; Q tỏa = ∫P·dt (bỏ qua khoảng mất dữ liệu > 30 s).
 - `lib/heat.js`: **c đo = Q tỏa / (m·ΔT)**, `WATER_C = 4180`, chỉ tính khi ΔT ≥ 0,5 °C và nước ≥ 50 ml;
   sai số δ = (c − 4180)/4180. (Hiệu suất H đã bỏ, thay bằng c đo.)
-- `lib/service.js`: kho mẫu 24 h, mô phỏng khi chưa có thiết bị, **khối lượng nước nhập tay** (`setWaterMass`, lưu
+- `lib/service.js`: kho mẫu 24 h, chỉ trả số liệu tức thời khi ESP32 online (mô phỏng chỉ khi `SIMULATE=on`), **khối lượng nước nhập tay** (`setWaterMass`, lưu
   `data/settings.json`, dùng thay thể tích cảm biến; **bắt buộc có mới bật được PTC**, xem `missingInputs`), `runPoint` (số liệu tại mốc t), `device().wifi`.
 - `lib/energy.js` (Q, c đo, khối lượng đang dùng), `anomaly.js` (luật cảnh báo, có `heat_loss` khi c đo > 2 × 4180),
   `regression.js` (dự đoán: hồi quy tuyến tính 15 phút), `chat.js` (Groq: Llama 3.3, dự phòng GPT-OSS; lỗi thì trợ lý
@@ -119,7 +119,7 @@ npm ci            # cài
 npm test          # 49 test
 npm run typecheck
 npm run build     # typecheck + vite build ra dist/
-npm start         # chạy server (không có MQTT_URL thì chạy mô phỏng)
+npm start         # chạy server (SIMULATE=on để chạy dữ liệu giả)
 ```
 
 ## Deploy Render

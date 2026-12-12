@@ -80,7 +80,7 @@ export function StatusPill({ data, stale }: { data: Dashboard | null; stale: boo
       </span>
     );
   }
-  if (device.mode === 'waiting') return <span className="pill pill--muted">Chờ thiết bị</span>;
+  if (device.mode === 'waiting') return <span className="pill pill--muted">Chưa kết nối ESP32</span>;
   return device.online ? (
     <span className="pill pill--success">
       <span className="dot dot--pulse" aria-hidden="true" /> Live{device.transport === 'mqtt' ? ' · MQTT' : ''}
@@ -105,7 +105,7 @@ export function Topbar({ data, stale, onSearch, appTitle }: { data: Dashboard | 
         <span className="topbar__logo"><BrandMark size={22} /></span>
         <div className="topbar__hello">
           <p className="topbar__title">{appTitle ?? `${greeting()}, SETTIGATION`}</p>
-          <p className="topbar__sub">{data?.live ? `Cập nhật ${fmtAgo(data.live.ageSec)}` : 'Đang chờ số liệu'}</p>
+          <p className="topbar__sub">{data?.live ? `Cập nhật ${fmtAgo(data.live.ageSec)}` : 'Chờ ESP32 kết nối'}</p>
         </div>
       </div>
       {appTitle ? (

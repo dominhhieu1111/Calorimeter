@@ -18,7 +18,7 @@ services:
       - key: DEVICE_KEY
         generateValue: true # Render tự sinh; copy giá trị này vào cloud_upload.h
       - key: SIMULATE
-        value: auto
+        value: "off" # chỉ hiện số liệu khi ESP32 kết nối; "on" = chạy dữ liệu giả để thử giao diện
       - key: DATA_DIR
         value: data
       # MQTT (ESP32 → EMQX Serverless → dashboard). Nhập tay trong Dashboard → Environment.

@@ -211,7 +211,7 @@ Không dùng Blueprint thì tạo **Web Service** thủ công: Runtime Node, Bui
 | `PORT` | 3000 | Render tự đặt |
 | `NODE_ENV` | development | `production`: bắt buộc `DEVICE_KEY`, bật HSTS |
 | `DEVICE_KEY` | (trống) | Khoá thiết bị, so sánh an toàn (timing-safe). Trống ở production thì từ chối mọi lần ingest |
-| `SIMULATE` | auto | `auto` / `on` / `off` |
+| `SIMULATE` | off | `on`: chạy dữ liệu giả để thử giao diện. Mặc định không mô phỏng: web chỉ hiện số khi ESP32 đang kết nối |
 | `DATA_DIR` | data | Thư mục lưu `samples.ndjson` |
 | `AI_API_KEY` | (trống) | Khoá LLM OpenAI-compatible; trống thì dùng Trợ lý nội bộ |
 | `AI_BASE_URL` | tự nhận theo khoá | Endpoint OpenAI-compatible. Bỏ trống: `gsk_…` → Groq, `sk-or-…` → OpenRouter, `AIza…` → Gemini, còn lại → OpenAI |

@@ -109,7 +109,7 @@ before(async () => {
   await once(brokerServer, 'listening');
   brokerUrl = `mqtt://127.0.0.1:${brokerServer.address().port}`;
 
-  service = new DashboardService({ store: new SampleStore(), simulate: 'auto', logger: quiet }).start();
+  service = new DashboardService({ store: new SampleStore(), simulate: 'on', logger: quiet }).start();
   bridge = createMqttBridge(loadMqttConfig({ MQTT_URL: brokerUrl, MQTT_USERNAME: 's', MQTT_PASSWORD: 'p' }), { logger: quiet });
   bridge.on('broker', (c) => service.setBroker(c));
   bridge.on('data', (d) => service.ingestMqtt(d));

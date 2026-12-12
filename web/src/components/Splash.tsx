@@ -21,9 +21,9 @@ export function BrandMark({ size = 26 }: { size?: number }) {
 function statusText(data: Dashboard | null, failed: boolean) {
   if (failed) return 'Chưa kết nối được máy chủ, vẫn có thể vào xem';
   if (!data) return 'Đang kết nối máy chủ…';
-  if (data.device.mode === 'live') return data.device.online ? 'ESP32 đang gửi số liệu trực tiếp' : 'ESP32 đang offline, xem số liệu gần nhất';
+  if (data.device.mode === 'live') return data.device.online ? 'ESP32 đang gửi số liệu trực tiếp' : 'ESP32 mất kết nối, chờ ESP32 vào mạng';
   if (data.device.mode === 'simulation') return 'Chưa có ESP32, đang chạy dữ liệu mô phỏng';
-  return 'Đang chờ thiết bị';
+  return 'Chưa có ESP32 kết nối';
 }
 
 export function Splash({ data, failed, onEnter, auto = false }: { data: Dashboard | null; failed: boolean; onEnter: () => void; auto?: boolean }) {

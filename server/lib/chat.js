@@ -120,7 +120,7 @@ export function localReply(intent, ctx) {
   const tag = sourceTag(ctx);
 
   if (!live && !NO_DATA_INTENTS.has(intent)) {
-    return 'Chưa có số liệu nào. Hãy bật ESP32 và kiểm tra kết nối MQTT, hoặc bật chế độ mô phỏng.';
+    return 'Chưa có số liệu: ESP32 chưa kết nối. Hãy bật ESP32, kiểm tra Wi-Fi và kết nối MQTT.';
   }
 
   switch (intent) {
@@ -260,7 +260,7 @@ export function localReply(intent, ctx) {
         return 'Chưa nhận được mẫu nào từ ESP32, dashboard đang chạy chế độ MÔ PHỎNG. ' +
           'Khi ESP32 gửi mẫu thật đầu tiên lên /api/ingest, dữ liệu giả sẽ bị xoá và chuyển sang Live.';
       }
-      if (d.mode === 'waiting') return 'Chưa có thiết bị nào gửi dữ liệu và chế độ mô phỏng đang tắt.';
+      if (d.mode === 'waiting') return 'Chưa có ESP32 nào gửi dữ liệu.';
       return `Thiết bị ${d.deviceId ?? 'ESP32'} ${d.online ? 'đang online' : 'đang OFFLINE'}, mẫu cuối cách đây ${Math.round(d.ageSec ?? 0)} giây` +
         `${isNum(d.rssi) ? `, RSSI ${d.rssi} dBm` : ''}. Tổng ${d.sampleCount ?? 0} mẫu trong 24 giờ.`;
     }

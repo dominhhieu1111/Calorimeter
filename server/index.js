@@ -34,7 +34,7 @@ const store = new SampleStore({ dir: dataDir });
 const loaded = store.load();
 console.info(`[store] Đọc ${loaded} mẫu thật từ ${path.join(dataDir, 'samples.ndjson')}`);
 
-const service = new DashboardService({ store, simulate: env.SIMULATE || 'auto' }).start();
+const service = new DashboardService({ store, simulate: env.SIMULATE || 'off' }).start();
 const timer = setInterval(() => service.tick(), 5000);
 
 // ESP32 → EMQX → server: mỗi bản tin binh_nuoc/data thành một mẫu của dashboard.

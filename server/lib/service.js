@@ -17,9 +17,9 @@ const CONTROL_FRESH_SEC = 10; // chỉ cho gửi lệnh khi mẫu cuối mới h
 const SERIES_FIELDS = ['t', 'p', 'u', 'i', 'v', 'h', 'd', 'cw'];
 
 export class DashboardService {
-  constructor({ store, simulate = 'auto', now = () => Date.now(), rand = Math.random, logger = console }) {
+  constructor({ store, simulate = 'off', now = () => Date.now(), rand = Math.random, logger = console }) {
     this.store = store;
-    this.simulateMode = simulate; // 'auto' | 'on' | 'off'
+    this.simulateMode = simulate; // chỉ 'on' mới chạy mô phỏng; 'off' / 'auto' (giá trị cũ): không
     this.now = now;
     this.rand = rand;
     this.logger = logger;
@@ -178,7 +178,7 @@ export class DashboardService {
       this.deviceId = last?.deviceId ?? null;
       this.updateVessel(last);
       this.rebuildAnomalies();
-    } else if (this.simulateMode !== 'off') {
+    } else if (this.simulateMode === 'on') {
       this.startSimulation();
     }
     return this;
@@ -258,9 +258,17 @@ export class DashboardService {
     if (isNum(sample.dEmpty)) this.vessel.dEmptyCm = sample.dEmpty;
   }
 
+  // ESP32 đang gửi số liệu (mẫu cuối trong ONLINE_SEC, broker chưa báo offline). Mô phỏng (SIMULATE=on) luôn coi là online.
+  deviceOnline() {
+    if (this.mode === 'simulation') return true;
+    const last = this.store.latest();
+    return last !== null && (this.now() - last.ts) / 1000 <= ONLINE_SEC && this.mqtt.deviceOnline !== false;
+  }
+
+  // Số liệu tức thời: chỉ có khi ESP32 đang kết nối; mất kết nối thì null (web không hiện số cũ).
   live() {
     const last = this.store.latest();
-    if (!last) return null;
+    if (!last || !this.deviceOnline()) return null;
     const { src, ts, ...fields } = last;
     return { ts, source: src === 'sim' ? 'simulation' : 'device', ageSec: round((this.now() - ts) / 1000, 1), ...pickLive(fields) };
   }
@@ -268,10 +276,9 @@ export class DashboardService {
   device() {
     const last = this.store.latest();
     const ageSec = last ? (this.now() - last.ts) / 1000 : null;
-    const recent = last !== null && ageSec <= ONLINE_SEC;
     return {
       mode: this.mode,
-      online: this.mode === 'simulation' ? true : recent && this.mqtt.deviceOnline !== false,
+      online: this.deviceOnline(),
       deviceId: this.mode === 'simulation' ? 'simulator' : this.deviceId,
       lastSeen: last?.ts ?? null,
       ageSec: ageSec === null ? null : round(ageSec, 1),
@@ -295,7 +302,7 @@ export class DashboardService {
       regression: forecastTemperature(window15, { now: this.mode === 'live' ? now : samples.at(-1)?.ts ?? now }),
       anomalies: this.tracker.snapshot(now),
       energy: energySummary(samples, { now, massG: this.water.manualG }),
-      level: levelSummary(this.store, now),
+      level: this.deviceOnline() ? levelSummary(this.store, now) : levelSummary({ range: () => [] }, now),
     };
   }
 

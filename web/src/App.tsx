@@ -252,6 +252,14 @@ export default function App() {
                 <button type="button" className="btn btn--small" onClick={retry}>Thử lại</button>
               </div>
             )}
+            {!stale && data && !data.device.online && (
+              <div className="banner banner--muted glass" role="status">
+                <Icon name="wifi" size={18} />
+                {data.device.mode === 'waiting'
+                  ? 'Chưa có ESP32 kết nối. Số liệu sẽ hiện khi ESP32 vào mạng và gửi dữ liệu.'
+                  : `ESP32 mất kết nối${data.device.lastSeen ? ` từ ${new Date(data.device.lastSeen).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}` : ''}. Số liệu sẽ hiện lại khi ESP32 vào mạng.`}
+              </div>
+            )}
             <main id="noi-dung" tabIndex={-1} role="tabpanel" aria-labelledby={`tab-${shown}`}>
               <div className={`view-head ${leaving ? 'is-leaving' : ''}`} key={`head-${shown}`}>
                 <h1>{current.label}</h1>
