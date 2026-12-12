@@ -117,9 +117,9 @@ ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14
 
 <div class="wrap">
   <header class="top">
-    <span class="eyebrow">ESP32-S3 · INA219 · TFT ILI9341 · DS18B20 · relay · PTC 12 V</span>
+    <span class="eyebrow">ESP32-S3 · INA219 · TFT ILI9341 · DS18B20 · HC-SR04 · relay · PTC 12 V</span>
     <h1>Sơ đồ đấu dây bình nhiệt lượng kế</h1>
-    <p class="lead">Mỗi sợi dây được vẽ trọn từ chân này tới chân kia và có một số riêng. Số trên hình khớp với số trong bảng dây ở cuối trang. Đấu theo thứ tự từ bước 0 tới bước 5, đấu xong sợi nào thì đánh dấu sợi đó.</p>
+    <p class="lead">Mỗi sợi dây được vẽ trọn từ chân này tới chân kia và có một số riêng. Số trên hình khớp với số trong bảng dây ở cuối trang. Đấu theo thứ tự từ bước 0 tới bước 6, đấu xong sợi nào thì đánh dấu sợi đó.</p>
     <div class="rules">
       <span>Rút USB và phích nguồn tổ ong trước khi đấu</span>
       <span>Đấu theo <b>tên chân</b> in trên module, không theo vị trí</span>
@@ -139,6 +139,8 @@ ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14
       <div><i style="border-color:var(--w-mosi)"></i>TFT SDI (MOSI)</div>
       <div><i style="border-color:var(--w-sck)"></i>TFT SCK</div>
       <div><i style="border-color:var(--w-dq)"></i>DS18B20 DQ</div>
+      <div><i style="border-color:var(--w-trig)"></i>TRIG</div>
+      <div><i style="border-color:var(--w-echo)"></i>ECHO</div>
     </div>
   </header>
 
@@ -150,6 +152,8 @@ ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14
       <div><b>GND</b><span>dây 2 → ray GND</span></div>
       <div><b>GPIO7</b><span>dây 24 → DS18B20 DQ</span></div>
       <div><b>GPIO5</b><span>dây 14 → relay IN</span></div>
+      <div><b>GPIO13</b><span>dây 27 → HC-SR04 TRIG</span></div>
+      <div><b>GPIO12</b><span>dây 28 ← HC-SR04 ECHO</span></div>
       <div><b>GPIO17</b><span>dây 17 → INA219 SDA</span></div>
       <div><b>GPIO18</b><span>dây 18 → INA219 SCL</span></div>
       <div><b>GPIO42</b><span>dây T3 → TFT CS</span></div>
@@ -163,7 +167,7 @@ ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14
 
   <section class="sheet" aria-labelledby="s0">
     <div class="sheet-head"><span class="step">BƯỚC 0</span><h2 id="s0">Ray nguồn trên breadboard</h2></div>
-    <p class="note">Cắm ESP32 lên breadboard. Ray <b>+ dưới</b> làm 5 V (nuôi relay và hai mạch AMS1117), ray <b>+ trên</b> làm 3,3 V của ESP32 (nuôi ESP32, INA219, DS18B20), cả hai ray <b>−</b> làm GND. Màn TFT có AMS1117 riêng, không lấy ray 3,3 V. Các bước sau lấy nguồn từ các ray này.</p>
+    <p class="note">Cắm ESP32 lên breadboard. Ray <b>+ dưới</b> làm 5 V (nuôi relay và hai mạch AMS1117), ray <b>+ trên</b> làm 3,3 V của ESP32 (nuôi ESP32, INA219, DS18B20, HC-SR04), cả hai ray <b>−</b> làm GND. Màn TFT có AMS1117 riêng, không lấy ray 3,3 V. Các bước sau lấy nguồn từ các ray này.</p>
     <div class="fig" id="fig0"></div>
     <div class="callout">Chân <b>5V</b> của ESP32 để trống. Ray 5 V lấy điện từ LM2596 (bước 1b), ray 3,3 V từ AMS1117 số 2 (bước 1c). Đừng nhầm ray 3,3 V với ray 5 V: dán băng keo ghi chữ lên đầu mỗi ray.</div>
   </section>
@@ -190,7 +194,7 @@ ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14
 
   <section class="sheet" aria-labelledby="sM">
     <div class="sheet-head"><span class="step">BƯỚC 1c</span><h2 id="sM">Nguồn 3,3 V cho ESP32 (AMS1117 số 2)</h2></div>
-    <p class="note">ESP32 lấy điện vào chân <b>3V3</b> từ mạch <b>AMS1117-3.3 số 2</b>, đầu vào lấy ở ray 5 V. AMS1117 là ổn áp tuyến tính: đầu ra 3,3 V phẳng, giữ áp nhanh khi ESP32 phát Wi-Fi hút xung khoảng 0,5 A, nên không còn sụt nguồn (brownout) như khi cấp thẳng từ LM2596. Ray + trên (3,3 V) lấy từ chân 3V3 của ESP32 (dây 1), nuôi thêm INA219 và DS18B20 (vài mA).</p>
+    <p class="note">ESP32 lấy điện vào chân <b>3V3</b> từ mạch <b>AMS1117-3.3 số 2</b>, đầu vào lấy ở ray 5 V. AMS1117 là ổn áp tuyến tính: đầu ra 3,3 V phẳng, giữ áp nhanh khi ESP32 phát Wi-Fi hút xung khoảng 0,5 A, nên không còn sụt nguồn (brownout) như khi cấp thẳng từ LM2596. Ray + trên (3,3 V) lấy từ chân 3V3 của ESP32 (dây 1), nuôi thêm INA219, DS18B20 và HC-SR04 (vài mA).</p>
     <div class="fig" id="figP2a"></div>
     <div class="fig" id="figP2b"></div>
     <div class="callout bad"><b>Chân 3V3 chỉ nhận một nguồn.</b> Tháo hẳn dây từ LM2596 3,3 V cũ (L3) ra khỏi chân 3V3. Chân 5V của ESP32 để trống. Khi cắm cáp USB để nạp code, rút phích nguồn tổ ong trước: USB cũng tạo 3,3 V trên bo, hai nguồn chọi nhau.</div>
@@ -228,6 +232,13 @@ ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14
     <div class="fig" id="figE"></div>
   </section>
 
+  <section class="sheet" aria-labelledby="sF">
+    <div class="sheet-head"><span class="step">BƯỚC 6</span><h2 id="sF">Cảm biến siêu âm HC-SR04 (trên nắp bình)</h2></div>
+    <p class="note">Dùng HC-SR04 loại chạy được <b>3,3 V</b> (ghi 3–5,5 V, hoặc HC-SR04P). Cấp 3,3 V thì ECHO cũng ra 3,3 V: nối thẳng vào GPIO12, không cần điện trở. <b>Không cấp 5 V</b>: ECHO sẽ ra 5 V, có thể làm hỏng GPIO12. Loại HC-SR04 cũ chỉ chạy 5 V thì ở 3,3 V sẽ không có tiếng vọng.</p>
+    <div class="fig" id="figF"></div>
+    <div class="callout">Gắn cảm biến cố định trên nắp, mặt cảm biến hướng thẳng xuống đáy bình, cách mặt nước lúc đầy ít nhất 3 cm.</div>
+  </section>
+
   <section class="sheet" aria-labelledby="sT">
     <div class="sheet-head"><h2 id="sT">Bảng dây</h2></div>
     <div class="progress">
@@ -255,6 +266,7 @@ ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14
       <li><b>Relay đang nhả.</b> Đo thông mạch COM với NO: phải <b>hở</b>.</li>
       <li><b>Cắm USB cho ESP32</b> (nguồn tổ ong vẫn rút). Màn TFT sáng, vào thẳng bảng số liệu. Serial Monitor 115200 phải có dòng OK cho màn TFT, INA219 và DS18B20.</li>
       <li><b>Thử relay</b> bằng sketch <code>test_relay</code>: gõ <code>1</code> nghe "tách", gõ <code>0</code> nghe nhả.</li>
+      <li><b>Hiệu chuẩn mực nước</b> trên web: bình rỗng bấm "Bình rỗng", đổ đúng 1,5 L bấm "Đầy 1,5 L".</li>
       <li><b>Cuối cùng rút USB rồi cắm phích nguồn tổ ong.</b> ESP32 phải tự khởi động, màn TFT hiện vạch WiFi và chấm MQTT xanh, web hiện Live. Bật PTC trên web: viên "PTC BAT" trên màn chuyển cam, U ≈ 12 V, I lúc đầu khoảng 1–3 A rồi giảm dần khi PTC nóng. Tắt PTC: U, I, P về ≈ 0.</li>
     </ol>
   </section>
@@ -274,6 +286,7 @@ ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14
       </ul>
       <ul class="plain">
         <li>Nhiệt độ −127 °C: thiếu điện trở R1 4,7 kΩ hoặc dây vàng chưa vào GPIO7.</li>
+        <li>Mực nước "mất sóng âm": HC-SR04 chưa có 3,3 V hoặc là loại chỉ chạy 5 V, nhầm TRIG với ECHO, cảm biến bị nghiêng, hoặc miệng bình hẹp.</li>
         <li>INA219 báo U ≈ 1 V khi PTC tắt, hoặc đo sai: thiếu dây 11 (GND chung giữa cầu đấu V− và ESP32).</li>
         <li>Màn báo "Sut nguon, ESP khoi dong lai": ray 5 V tụt dưới khoảng 4,6 V lúc relay hút (chỉnh LM2596 lên 5,3 V, thêm tụ C3), thiếu tụ C1, hoặc dòng PTC chạy chung dây GND với ESP32 (dây 9, 10 phải đi riêng về cầu đấu V−).</li>
         <li>Màn TFT có sọc nhiễu: dây SPI quá dài, hạ <code>TFT_SPI_HZ</code> xuống 20 MHz.</li>
@@ -327,6 +340,10 @@ const WIRES = [
   { n: 24, from: 'ESP32 GPIO7', to: 'DS18B20 dây vàng (DQ)', c: 'dq' },
   { n: 25, from: 'Ray − (GND)', to: 'DS18B20 dây đen (GND)', c: 'gnd' },
   { n: 'R1', from: 'Hàng DQ (GPIO7)', to: 'Ray + trên (3,3 V)', res: '4,7 kΩ', note: 'Điện trở kéo lên' },
+  { g: 'Bước 6 · HC-SR04', n: 26, from: 'Ray + trên (3,3 V)', to: 'HC-SR04 VCC', c: '3v3', note: 'Loại chạy 3,3 V, không cấp 5 V' },
+  { n: 27, from: 'ESP32 GPIO13', to: 'HC-SR04 TRIG', c: 'trig' },
+  { n: 28, from: 'HC-SR04 ECHO', to: 'ESP32 GPIO12', c: 'echo', note: 'Nối thẳng, không cần điện trở' },
+  { n: 29, from: 'Ray − (GND)', to: 'HC-SR04 GND', c: 'gnd' },
 ];
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
@@ -420,6 +437,15 @@ const figs = {
     ],
     extra: (y) => resistorV(300, y(0), y(1), 'R1 4,7 kΩ'),
   }),
+  figF: ladder({
+    module: 'HC-SR04', sub: 'gắn trên nắp bình', label: 'Bước 6: dây HC-SR04',
+    rows: [
+      { src: 'Ray + trên (3,3 V)', pin: 'VCC', c: '3v3', n: 26, tagX: 430 },
+      { src: 'ESP32 · GPIO13', pin: 'TRIG', c: 'trig', n: 27, tagX: 430 },
+      { src: 'ESP32 · GPIO12', pin: 'ECHO', c: 'echo', n: 28, tagX: 430 },
+      { src: 'Ray − (GND)', pin: 'GND', c: 'gnd', n: 29, tagX: 430 },
+    ],
+  }),
 };
 
 figs.figN1 = ladder({
@@ -493,7 +519,7 @@ figs.figA = svg(330, `
 for (const [id, html] of Object.entries(figs)) document.getElementById(id).innerHTML = html;
 
 // Bảng dây + đánh dấu đã đấu (lưu trong trình duyệt). Khoá v2: bản có màn TFT.
-const KEY = 'so-do-dau-day-done-v5'; // v5: nguồn 5 V + 2 AMS1117, đánh dấu cũ không còn đúng
+const KEY = 'so-do-dau-day-done-v6'; // v6: nguồn 5 V + 2 AMS1117, có HC-SR04
 let done = new Set();
 try { done = new Set(JSON.parse(localStorage.getItem(KEY) || '[]')); } catch { /* bỏ qua */ }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify([...done])); } catch { /* bỏ qua */ } };

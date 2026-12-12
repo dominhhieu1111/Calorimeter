@@ -32,7 +32,7 @@ và **nhiệt dung riêng của nước**; theo dõi, điều khiển qua web/ap
 |---|---|---|
 | INA219 (shunt 0,1 Ω, I2C 0x40) | SDA GPIO17, SCL GPIO18 | VCC 3V3; đo tối đa ±3,2 A; nối tiếp trên đường dây đốt |
 | DS18B20 | DQ **GPIO7** | Điện trở 4,7 kΩ kéo DQ lên 3V3 |
-| HC-SR04 (loại chạy 3,3 V) | TRIG GPIO13, ECHO **GPIO12** | **Đã bỏ khỏi sơ đồ** (firmware vẫn đọc, báo `level_sensor`); nếu lắp lại: VCC 3V3, ECHO nối thẳng |
+| HC-SR04 (loại chạy 3,3 V) | TRIG GPIO13, ECHO **GPIO12** | VCC **3V3** (ray của ESP32, không cấp 5 V), ECHO nối thẳng, không cần điện trở |
 | Relay 1 kênh | IN **GPIO5** | Kích mức thấp, open-drain (`HEATER_ACTIVE_HIGH 0`, jumper **L**); DC+ 5 V |
 | Màn TFT ILI9341 2,4″ (SPI) | SCK 47, MOSI 39, CS 42, DC 40, RESET 41 | VCC, LED → **AMS1117 số 1** riêng (từ ray 5 V); SDO để trống; **không dùng cảm ứng** (`TFT_TOUCH 0`, 5 chân T_* để trống) |
 | Nút BOOT | GPIO0 | Giữ 3 s: mở Wi-Fi cài đặt `BinhNuoc-XXXX`, trang 192.168.4.1 |
@@ -45,7 +45,7 @@ Tránh chân: 0/45/46 (strapping), 19/20 (USB), 43/44 (UART nạp), 26–37 (fla
 Nguồn tổ ong 12 V ─► Relay COM ─► NO ─► INA219 VIN+ ─► VIN− ─► PTC 12 V ─► nguồn V−
 Nguồn tổ ong ─► LM2596 (5,3 V) ─► ray 5 V ─┬─► relay DC+ (relay 5 V)
                                           ├─► AMS1117 số 1 ─► màn TFT VCC, LED
-                                          └─► AMS1117 số 2 ─► chân 3V3 ESP32 (chân 5V để trống) ─► INA219, DS18B20
+                                          └─► AMS1117 số 2 ─► chân 3V3 ESP32 (chân 5V để trống) ─► INA219, DS18B20, HC-SR04
 GND chung bắt buộc: V− nguồn tổ ong = GND ESP32 (thiếu thì INA219 báo U ≈ 1 V khi PTC tắt)
 ```
 - PTC 12 V 30 W loại tự giữ 80 °C, điện trở nguội khoảng 10 Ω (≈ 1,2 A ở 12 V); dòng tụt khi PTC nóng là bình thường.
@@ -76,7 +76,8 @@ GND chung bắt buộc: V− nguồn tổ ong = GND ESP32 (thiếu thì INA219 b
 - **Màn:** không màn chào; vẽ từng khối vào bộ đệm rồi đẩy ra (chống nháy); chờ 300 ms trước khi khởi tạo màn và
   khởi tạo lại màn ở 0,4 s / 1,5 s / 3 s sau mỗi lần relay đổi trạng thái (chống trắng màn do nhiễu nguồn). Báo lỗi "Mat DS18B20
   (GPIO7)", ô "c do … J/kgK" (chỉ firmware độc lập tính được trên máy).
-- **HC-SR04:** mỗi lượt 3 lần đo lấy trung vị (cần 2 mẫu hợp lệ, hoặc 1 mẫu lệch số cũ ≤ 3 cm); mất tiếng vọng
+- **HC-SR04:** trung vị các lần đo hợp lệ trong 1,5 s gần nhất (tối đa 9, cần ≥ 4 mẫu, hoặc ít hơn nhưng lệch số cũ ≤ 3 cm),
+  bù tốc độ âm theo nhiệt độ nước, bỏ số < 2 cm hoặc > 150 cm, không lưu mốc "bình rỗng" < 8 cm; mất tiếng vọng
   < 5 s thì giữ số cũ. Không phát TRIG khi ECHO còn mức cao. Mỗi 10 s in `[HC-SR04] 10s: ping ok khong_len mat_vong
   ket_cao sai -> <chẩn đoán>` khi có lỗi.
 - **Log** ra UART0 (cổng UART/COM) qua `LOG_PORT`, kể cả khi bật "USB CDC On Boot". Serial **115200**.
