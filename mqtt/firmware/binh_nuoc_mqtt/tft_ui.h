@@ -461,15 +461,45 @@ static bool tftUiBegin() {
   return ready;
 }
 
-// Khởi tạo lại chip màn (reset cứng qua chân RST + gửi lại chuỗi lệnh) mà không cấp phát lại bộ đệm.
-// Dùng khi nhiễu nguồn (relay đóng/ngắt dòng PTC) làm ILI9341 tự reset và hiện trắng xoá;
-// lần vẽ kế tiếp của tftUiDraw sẽ vẽ lại toàn bộ.
+// Làm tươi cấu hình chip màn mà KHÔNG reset và KHÔNG xoá màn, nên màn không chớp.
+// Gửi lại đúng chuỗi lệnh khởi tạo của Adafruit_ILI9341 (trừ lệnh reset): màn đang chạy bình thường thì
+// không đổi gì; nếu nhiễu làm ILI9341 tự reset (trắng xoá) thì nó chạy lại, và lần vẽ kế tiếp của tftUiDraw
+// đẩy lại toàn bộ các khối. Trước đây hàm này reset cứng qua chân RST nên màn chớp trắng mỗi lần bật/tắt PTC.
 static void tftUiRecover() {
   using namespace tftui;
   if (!ready) return;
-  tft.begin(TFT_SPI_HZ);
-  tft.setRotation(TFT_ROTATION);
-  tft.fillScreen(C_BG);
+  static const uint8_t cmds[] = {
+    0xEF, 3, 0x03, 0x80, 0x02,
+    0xCF, 3, 0x00, 0xC1, 0x30,
+    0xED, 4, 0x64, 0x03, 0x12, 0x81,
+    0xE8, 3, 0x85, 0x00, 0x78,
+    0xCB, 5, 0x39, 0x2C, 0x00, 0x34, 0x02,
+    0xF7, 1, 0x20,
+    0xEA, 2, 0x00, 0x00,
+    ILI9341_PWCTR1, 1, 0x23,
+    ILI9341_PWCTR2, 1, 0x10,
+    ILI9341_VMCTR1, 2, 0x3E, 0x28,
+    ILI9341_VMCTR2, 1, 0x86,
+    ILI9341_VSCRSADD, 1, 0x00,
+    ILI9341_PIXFMT, 1, 0x55,
+    ILI9341_FRMCTR1, 2, 0x00, 0x18,
+    ILI9341_DFUNCTR, 3, 0x08, 0x82, 0x27,
+    0xF2, 1, 0x00,
+    ILI9341_GAMMASET, 1, 0x01,
+    ILI9341_GMCTRP1, 15, 0x0F, 0x31, 0x2B, 0x0C, 0x0E, 0x08, 0x4E, 0xF1, 0x37, 0x07, 0x10, 0x03, 0x0E, 0x09, 0x00,
+    ILI9341_GMCTRN1, 15, 0x00, 0x0E, 0x14, 0x03, 0x11, 0x07, 0x31, 0xC1, 0x48, 0x08, 0x0F, 0x0C, 0x31, 0x36, 0x0F,
+    ILI9341_NORON, 0,
+    ILI9341_INVOFF, 0,
+    ILI9341_SLPOUT, 0,
+  };
+  for (size_t k = 0; k < sizeof(cmds);) {
+    const uint8_t cmd = cmds[k], n = cmds[k + 1];
+    tft.sendCommand(cmd, &cmds[k + 2], n);
+    k += 2 + n;
+  }
+  delay(5);  // sau SLPOUT chờ 5 ms mới gửi lệnh kế (datasheet ILI9341)
+  tft.sendCommand(ILI9341_DISPON);
+  tft.setRotation(TFT_ROTATION);  // ghi lại MADCTL đúng chiều màn
 }
 
 // Màn chờ lúc khởi động: logo bình rót nước + 2 dòng chữ + thanh tiến trình (0..1).

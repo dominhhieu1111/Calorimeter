@@ -74,7 +74,7 @@ GND chung bắt buộc: V− nguồn tổ ong = GND ESP32 (thiếu thì INA219 b
   quá giờ 2 phút) bị gác lại, thử mạng kế tiếp kể cả mạng không thấy trong lần quét. Đã có mạng thì giữ nguyên,
   không tự chuyển; rớt mạng mới tìm lại (mạng vừa rớt gác 30 s).
 - **Màn:** không màn chào; vẽ từng khối vào bộ đệm rồi đẩy ra (chống nháy); chờ 300 ms trước khi khởi tạo màn và
-  khởi tạo lại màn ở 0,4 s / 1,5 s / 3 s sau mỗi lần relay đổi trạng thái (chống trắng màn do nhiễu nguồn). Báo lỗi "Mat DS18B20
+  làm tươi cấu hình màn (gửi lại lệnh khởi tạo, không reset, không xoá nên không chớp) ở 0,4 s / 1,5 s / 3 s sau mỗi lần relay đổi trạng thái. Báo lỗi "Mat DS18B20
   (GPIO7)", ô "c do … J/kgK" (chỉ firmware độc lập tính được trên máy).
 - **HC-SR04:** trung vị các lần đo hợp lệ trong 1,5 s gần nhất (tối đa 9, cần ≥ 4 mẫu, hoặc ít hơn nhưng lệch số cũ ≤ 3 cm),
   bù tốc độ âm theo nhiệt độ nước, bỏ số < 2 cm hoặc > 150 cm, không lưu mốc "bình rỗng" < 8 cm; mất tiếng vọng

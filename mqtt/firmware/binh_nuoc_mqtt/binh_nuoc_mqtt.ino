@@ -280,8 +280,8 @@ static bool learning = false;                  // đang theo dõi đỉnh sau kh
 static uint32_t cutAtMs = 0, peakAtMs = 0;
 static float cutTempC = NAN, cutSlope = 0, peakTempC = NAN;
 static uint32_t heaterChangedMs = 0;
-// Relay đổi trạng thái → khởi tạo lại màn nhiều lần: lúc TẮT PTC, ngắt dòng DC 1–3 A tạo nhiễu
-// kéo dài/đến trễ, một lần ở 0,4 s không đủ (màn trắng tới lần BẬT kế tiếp).
+// Relay đổi trạng thái → làm tươi cấu hình màn vài lần (không reset, không xoá nên không chớp): phòng khi
+// nhiễu lúc đóng/ngắt dòng PTC làm ILI9341 tự reset, màn tự chạy lại mà không phải chờ lần bật/tắt kế tiếp.
 static const uint16_t TFT_RECOVER_AT_MS[] = {400, 1500, 3000};  // tính từ lúc relay đổi trạng thái
 #define TFT_RECOVER_STEPS (sizeof(TFT_RECOVER_AT_MS) / sizeof(TFT_RECOVER_AT_MS[0]))
 static uint8_t tftRecoverStep = TFT_RECOVER_STEPS;  // == STEPS: không có lần khởi tạo lại nào đang chờ
@@ -1429,7 +1429,7 @@ void loop() {
   if (tftOk && tftRecoverStep < TFT_RECOVER_STEPS && now - heaterChangedMs >= TFT_RECOVER_AT_MS[tftRecoverStep]) {
     // Bỏ qua các mốc đã trễ (loop bận) để không khởi tạo lại dồn dập.
     while (tftRecoverStep < TFT_RECOVER_STEPS && now - heaterChangedMs >= TFT_RECOVER_AT_MS[tftRecoverStep]) tftRecoverStep++;
-    LOGI("TFT", "Khoi tao lai man sau khi PTC %s (lan %u/%u)", heaterOn ? "BAT" : "TAT", tftRecoverStep, (unsigned)TFT_RECOVER_STEPS);
+    LOGI("TFT", "Lam tuoi man (khong reset) sau khi PTC %s (lan %u/%u)", heaterOn ? "BAT" : "TAT", tftRecoverStep, (unsigned)TFT_RECOVER_STEPS);
     tftUiRecover();
     lastDisplayMs = now - DISPLAY_INTERVAL_MS;  // vẽ lại ngay
   }
