@@ -154,9 +154,12 @@
 #define RELAY_ON_MIN_A 0.05f       // PTC BẬT mà dòng < 50 mA → relay không đóng / hở PTC
 
 // ------------------------------- BÌNH CHỨA ----------------------------------
-// Mặc định khi chưa hiệu chuẩn: bình 1,5 L, Ø 9 cm. Hiệu chuẩn trên web (lệnh cal_empty khi bình
-// rỗng, cal_full khi đã đổ đúng 1,5 L) thì giá trị đo thật được lưu vào flash.
-#define SENSOR_TO_BOTTOM_CM 30.0f  // mặt cảm biến siêu âm → đáy bình khi bình rỗng
+// Mặc định khi chưa hiệu chuẩn: bình 1,5 L, Ø 9 cm. Hiệu chuẩn trên web (cal_empty khi bình rỗng,
+// cal_full khi đã đổ đúng 1,5 L, hoặc cal_volume khi đang có sẵn một lượng nước đã đong) thì giá trị
+// đo thật được lưu vào flash.
+// Mặc định lấy từ lần đo thật: đổ 450 ml (cột nước 450 / 63,6 ≈ 7,1 cm), HC-SR04 đo tới mặt nước 15,0 cm
+// → cảm biến cách đáy ≈ 22,1 cm. Mặc định cũ 30 cm làm 450 ml hiện thành ~950 ml.
+#define SENSOR_TO_BOTTOM_CM 22.1f  // mặt cảm biến siêu âm → đáy bình khi bình rỗng
 #define TANK_HEIGHT_CM 23.6f       // chiều cao cột nước ứng với 100 %
 #define MIN_TANK_HEIGHT_CM 2.0f
 #define LEVEL_PUBLISH_DELTA_PCT 0.5f  // mực nước đổi >= 0,5 % → gửi ngay, web thấy nước dâng
@@ -899,8 +902,8 @@ static bool validCommandId(const char *id) {
   return true;
 }
 
-// Schema: {"cmd":"on"|"off"|"set_target"|"cal_empty"|"cal_full"|"wifi_scan"|"wifi_connect",
-//          "value": số|null (set_target) hoặc tên mạng (wifi_connect),
+// Schema: {"cmd":"on"|"off"|"set_target"|"cal_empty"|"cal_full"|"cal_volume"|"wifi_scan"|"wifi_connect",
+//          "value": số|null (set_target), số ml 50–1500 (cal_volume) hoặc tên mạng (wifi_connect),
 //          "id": chuỗi ≤ 32 ký tự (tuỳ chọn), "ts": giờ Unix ms lúc server gửi (tuỳ chọn)}
 void handleCommand(const char *json, size_t len) {
   JsonDocument doc;
@@ -973,6 +976,28 @@ void handleCommand(const char *json, size_t len) {
       tankPrefs.putFloat("empty", sensorToBottomCm);
       LOGI("CMD", "Hieu chuan binh rong: cam bien -> day %.1f cm", sensorToBottomCm);
       setAck(id, true, nullptr);
+    }
+  } else if (strcmp(cmd, "cal_volume") == 0) {
+    // Trong bình đang có đúng value ml nước (đã đong): cảm biến → đáy = d + cột nước của value ml.
+    // Không cần đổ hết nước như cal_empty.
+    JsonVariantConst value = doc["value"];
+    const float ml = (value.is<float>() || value.is<int>()) ? value.as<float>() : NAN;
+    if (!isValidNumber(ml) || ml < 50.0f || ml > 1500.0f) {
+      setAck(id, false, "bad_value");
+    } else if (!isValidNumber(distanceCm)) {
+      LOGI("CMD", "Tu choi cal_volume: HC-SR04 chua do duoc");
+      setAck(id, false, "no_level");
+    } else {
+      const float bottom = distanceCm + ml / 1500.0f * tankHeightCm;
+      if (bottom < US_CAL_EMPTY_MIN_CM || bottom > US_MAX_CM) {
+        LOGI("CMD", "Tu choi cal_volume: suy ra cam bien -> day %.1f cm, khong hop ly", bottom);
+        setAck(id, false, "bad_cal");
+      } else {
+        sensorToBottomCm = bottom;
+        tankPrefs.putFloat("empty", sensorToBottomCm);
+        LOGI("CMD", "Hieu chuan theo %.0f ml: d = %.1f cm, cam bien -> day %.1f cm", ml, distanceCm, sensorToBottomCm);
+        setAck(id, true, nullptr);
+      }
     }
   } else if (strcmp(cmd, "cal_full") == 0) {
     // Đã đổ đúng dung tích bình: chiều cao cột nước lúc này ứng với 100 %.

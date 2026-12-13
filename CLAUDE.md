@@ -65,7 +65,7 @@ GND chung bắt buộc: V− nguồn tổ ong = GND ESP32 (thiếu thì INA219 b
 - **`binh_nuoc/wifi`** (retain, khi vào broker, sau mỗi lần quét, mỗi 60 s): tên các mạng đã lưu/nạp sẵn + sóng +
   mạng đang dùng. **Không bao giờ gửi mật khẩu.**
 - **Lệnh** `binh_nuoc/control` (JSON, có `id`, `ts`; lệch > 30 s thì bỏ): `on`, `off`, `set_target` (mốc tự ngắt 30–80 °C, lưu flash, null
-  = bỏ; ngắt sớm theo quán tính nhiệt tự học để không vượt mốc, tắt hẳn chứ không giữ nhiệt), `cal_empty`, `cal_full`, `wifi_scan`, `wifi_connect` (`value` = tên mạng đã lưu; chờ 1,5 s rồi chuyển, không
+  = bỏ; ngắt sớm theo quán tính nhiệt tự học để không vượt mốc, tắt hẳn chứ không giữ nhiệt), `cal_empty`, `cal_full`, `cal_volume` (`value` = số ml đang có trong bình, 50–1500: cảm biến → đáy = d + cột nước của số ml đó), `wifi_scan`, `wifi_connect` (`value` = tên mạng đã lưu; chờ 1,5 s rồi chuyển, không
   vào được thì quay về mạng mạnh nhất). Thiết bị trả `ack` trong bản tin data kế tiếp.
 - **An toàn:** nước ≥ 85 °C tắt PTC, chỉ bật lại khi < 80 °C; mất DS18B20 thì khoá PTC; mất MQTT > 60 s thì tắt;
   relay tắt mà còn dòng > 0,1 A → `relay_stuck`, bật mà < 50 mA → `no_current`; khởi động PTC luôn tắt.
