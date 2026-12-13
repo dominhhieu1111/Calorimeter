@@ -37,9 +37,9 @@ function securityHeaders(production) {
 
 const CONTROL_ERRORS = {
   invalid_payload: 'Lệnh phải là JSON {"cmd": "on" | "off"}.',
-  unexpected_field: 'Lệnh chỉ được có trường "cmd" (và "value" với set_target).',
-  invalid_cmd: 'cmd phải là "on", "off", "set_target", "cal_empty" hoặc "cal_full".',
-  invalid_value: 'value của set_target phải trong [30, 80] °C hoặc null.',
+  unexpected_field: 'Lệnh có trường không hợp lệ.',
+  invalid_cmd: 'Máy chủ không nhận lệnh này: trang web đang là bản cũ, hãy tải lại trang rồi thử lại.',
+  invalid_value: 'Giá trị của lệnh không hợp lệ (mốc tự ngắt phải từ 30 đến 80 °C).',
 };
 const NOT_READY = {
   mqtt_disabled: [503, 'Máy chủ chưa cấu hình MQTT nên không điều khiển được thiết bị.'],
@@ -69,7 +69,17 @@ function pinGuard({ max = 10, windowMs = 15 * 60000, now = () => Date.now() } = 
   };
 }
 
+// Tên file JS chính của bản web đang phục vụ (đổi mỗi lần build): web so với tên của chính nó để biết trang đang mở là bản cũ.
+function readWebBuild(distDir) {
+  try {
+    return fs.readFileSync(path.join(distDir, 'index.html'), 'utf8').match(/assets\/(index-[\w-]+\.js)/)?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export function createApp({ service, env = process.env, logger = console, distDir = null, fetchImpl = fetch, bridge = null }) {
+  const webBuild = distDir ? readWebBuild(distDir) : null;
   const production = env.NODE_ENV === 'production';
   const deviceKey = env.DEVICE_KEY || '';
   const controlPin = env.CONTROL_PIN || '';
@@ -124,7 +134,9 @@ export function createApp({ service, env = process.env, logger = console, distDi
 
   api.get('/dashboard', readCors, (req, res) => {
     const minutes = parseIntParam(req.query.minutes, { name: 'minutes', min: 5, max: 1440, fallback: 360 });
-    res.json(service.dashboard(minutes, { ai: aiInfo(), control: controlInfo }));
+    const dash = service.dashboard(minutes, { ai: aiInfo(), control: controlInfo });
+    dash.meta.webBuild = webBuild;
+    res.json(dash);
   });
 
   api.get('/live', readCors, (req, res) => {

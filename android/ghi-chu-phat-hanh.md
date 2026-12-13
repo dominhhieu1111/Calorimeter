@@ -2,10 +2,10 @@
 
 Tải file `.apk` ở mục **Assets** bên dưới. Cần Android 7.0 trở lên và có Internet.
 
-**Có gì mới (v1.5.0)**
-- Mực nước chỉ hiện chiều cao cột nước (cm) do HC-SR04 tự đo; bỏ ô nhập mực nước và nút "Đầy 1,5 L", chỉ còn nút "Bình rỗng".
-- Khối lượng nước chỉ lấy số cân trước rồi nhập tay (không suy từ HC-SR04) để tính nhiệt lượng, nhiệt dung riêng.
-- Tính nước bay hơi khi đun; ô "Sau khi đun" ở trang Thí nghiệm để nhập khối lượng cân lại.
+**Có gì mới (v1.6.0)**
+- Trang đang mở là bản cũ thì hiện dòng "Đã có bản web mới" kèm nút Tải lại (tránh bấm nút cũ bị máy chủ từ chối).
+- Thông báo lỗi lệnh rõ hơn: lệnh bị từ chối vì trang cũ thì nhắc tải lại trang.
+- Mực nước hiện bằng chiều cao (cm), khối lượng nước chỉ lấy số cân nhập tay.
 
 **Cài đặt**
 1. Mở file `.apk` trên điện thoại.

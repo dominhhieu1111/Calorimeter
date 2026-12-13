@@ -219,6 +219,7 @@ export interface Dashboard {
   device: Device;
   experiment?: Experiment | null;
   meta: {
+    webBuild?: string | null; // tên file JS chính của bản web máy chủ đang phục vụ
     serverTime: number;
     simulation: boolean;
     mode: Device['mode'];

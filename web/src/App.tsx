@@ -18,6 +18,8 @@ import type { Dashboard, RangeMinutes } from './types';
 
 const Scene3D = lazy(() => import('./components/Scene3D'));
 const VIEW_OUT_MS = 200;
+// Tên file JS của chính trang đang mở (chỉ có khi chạy bản build): khác bản máy chủ đang phục vụ thì trang đã cũ.
+const OWN_BUILD = /\/(index-[\w-]+\.js)$/.exec(new URL(import.meta.url).pathname)?.[1] ?? null;
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -250,6 +252,12 @@ export default function App() {
               <div className="banner glass" role="alert">
                 <Icon name="wifi" size={18} /> {error!.message} Đang tự thử lại mỗi 3 giây.
                 <button type="button" className="btn btn--small" onClick={retry}>Thử lại</button>
+              </div>
+            )}
+            {data?.meta.webBuild && OWN_BUILD && data.meta.webBuild !== OWN_BUILD && (
+              <div className="banner banner--muted glass" role="status">
+                <Icon name="info" size={18} /> Đã có bản web mới.
+                <button type="button" className="btn btn--small" onClick={() => window.location.reload()}>Tải lại</button>
               </div>
             )}
             {!stale && data && !data.device.online && (
