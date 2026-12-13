@@ -1,4 +1,5 @@
-// Cảnh 3D bình nhiệt lượng kế dạng mặt cắt (Three.js, không dùng mô hình ngoài).
+// Cảnh 3D bình nhiệt lượng kế dạng mặt cắt (Three.js, không dùng mô hình ngoài): bình giữ nhiệt 1,5 L có quai,
+// hộp mạch đen trên nắp (HC-SR04 nhìn xuống qua lỗ nắp), giống mô hình in 3D trong báo cáo.
 // Đơn vị thế giới: cm. Trục y hướng lên, đáy cốc trong ở y = 0.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -23,7 +24,7 @@ export interface SceneLabels {
 const CUT = THREE.MathUtils.degToRad(110); // Góc khoét mặt cắt
 const CUT_CENTER = THREE.MathUtils.degToRad(35); // Hướng mặt cắt (trùng góc nhìn mặc định)
 const BUBBLES = 70;
-const DEFAULT_CAMERA = new THREE.Vector3(40, 30, 58);
+const DEFAULT_CAMERA = new THREE.Vector3(44, 33, 64);
 // Chỉ cho xoay quanh mặt cắt (±40°): xoay sang phía sau thì chỉ thấy vỏ tối, trông như bình bị che mất một nửa.
 const SWING = THREE.MathUtils.degToRad(40);
 
@@ -134,55 +135,43 @@ export class CalorimeterScene {
     const R = Math.sqrt(s.areaCm2 / Math.PI);
     const hFull = s.capMl / s.areaCm2;
     const sensorY = Math.max(s.dEmptyCm, hFull + 3);
-    const top = Math.max(sensorY - 1.6, hFull * 1.06);
-    const Ro = R + 2.2;
+    const top = Math.max(sensorY - 2.4, hFull * 1.06); // hết thân trụ, phía trên là vai + cổ bình
+    const Ro = R + 2.2; // bán kính ngoài thân bình
+    const Ri = R + 0.35; // ruột inox
+    const Rn = Math.max(R * 0.78, 3.2); // bán kính cổ bình
     this.geometry = { R, Ro, top, hFull, sensorY };
     const thetaStart = CUT_CENTER + CUT / 2;
     const thetaLength = Math.PI * 2 - CUT;
     const g = this.root;
 
-    // Đế
-    const base = new THREE.Mesh(
-      new THREE.CylinderGeometry(Ro + 0.7, Ro + 1, 1.4, 72),
-      new THREE.MeshStandardMaterial({ color: '#201c19', roughness: 0.7, metalness: 0.2 }),
-    );
-    base.position.y = -1.3;
-    g.add(base);
-
-    // Vỏ cách nhiệt (tối) + lớp xốp bên trong, khoét mặt cắt
-    const shellMat = new THREE.MeshStandardMaterial({ color: '#2b2622', roughness: 0.55, metalness: 0.15, side: THREE.DoubleSide });
-    const shell = new THREE.Mesh(new THREE.CylinderGeometry(Ro, Ro, top + 0.6, 72, 1, true, thetaStart, thetaLength), shellMat);
-    shell.position.y = (top + 0.6) / 2 - 0.6;
-    g.add(shell);
-    const foamMat = new THREE.MeshStandardMaterial({ color: '#E7DCC8', roughness: 0.95, side: THREE.DoubleSide });
-    const foam = new THREE.Mesh(new THREE.CylinderGeometry(Ro - 0.9, Ro - 0.9, top + 0.6, 72, 1, true, thetaStart, thetaLength), foamMat);
-    foam.position.copy(shell.position);
-    g.add(foam);
+    // Vỏ ngoài bình giữ nhiệt: thân trụ bo đáy, vai thu vào cổ (LatheGeometry, khoét mặt cắt)
+    const y0 = -0.6;
+    const outer = [
+      [0.01, y0], [Ro - 1.3, y0], [Ro - 0.45, y0 + 0.2], [Ro - 0.05, y0 + 0.9], [Ro, y0 + 1.6],
+      [Ro, top - 0.9], [Ro - 0.25, top - 0.1], [Ro - 0.9, top + 0.6], [Rn + 0.9, top + 1.15], [Rn + 0.35, top + 1.4],
+    ].map(([r, y]) => new THREE.Vector2(r, y));
+    const shellMat = new THREE.MeshStandardMaterial({ color: '#5a5551', roughness: 0.5, metalness: 0.2, side: THREE.DoubleSide });
+    g.add(new THREE.Mesh(new THREE.LatheGeometry(outer, 72, thetaStart, thetaLength), shellMat));
+    // Ruột inox bên trong (cũng khoét mặt cắt)
+    const inner = [
+      [0.01, -0.05], [Ri - 0.6, -0.05], [Ri, 0.5], [Ri, top - 0.6], [Ri - 0.5, top + 0.4], [Rn, top + 1.1], [Rn, top + 1.4],
+    ].map(([r, y]) => new THREE.Vector2(r, y));
+    const steel = new THREE.MeshStandardMaterial({ color: '#c9ccd1', roughness: 0.38, metalness: 0.3, side: THREE.DoubleSide });
+    g.add(new THREE.Mesh(new THREE.LatheGeometry(inner, 72, thetaStart, thetaLength), steel));
+    // Hai mặt cắt (lớp chân không/cách nhiệt giữa vỏ và ruột)
+    const gapMat = new THREE.MeshStandardMaterial({ color: '#8f8a84', roughness: 0.8, side: THREE.DoubleSide });
     for (const theta of [thetaStart, thetaStart + thetaLength]) {
-      const wall = new THREE.Mesh(new THREE.PlaneGeometry(0.9, top + 0.6), new THREE.MeshStandardMaterial({ color: '#D6C7AE', roughness: 1, side: THREE.DoubleSide }));
-      const r = Ro - 0.45;
-      wall.position.set(r * Math.sin(theta), shell.position.y, r * Math.cos(theta));
+      const wall = new THREE.Mesh(new THREE.PlaneGeometry(Ro - Ri, top - y0 - 0.9), gapMat);
+      wall.position.set(((Ro + Ri) / 2) * Math.sin(theta), (top + y0 - 0.9) / 2 + 0.45, ((Ro + Ri) / 2) * Math.cos(theta));
       wall.rotation.y = theta + Math.PI / 2;
       g.add(wall);
     }
-    const floor = new THREE.Mesh(new THREE.CircleGeometry(Ro, 72), new THREE.MeshStandardMaterial({ color: '#D9CDB8', roughness: 1 }));
-    floor.rotation.x = -Math.PI / 2;
-    floor.position.y = -0.58;
-    g.add(floor);
-
-    // Cốc trong suốt
-    const glass = new THREE.MeshPhysicalMaterial({
-      color: '#ffffff', roughness: 0.06, metalness: 0, transparent: true, opacity: 0.16,
-      side: THREE.DoubleSide, depthWrite: false, clearcoat: 1,
-    });
-    const cup = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.15, R + 0.15, top, 72, 1, true), glass);
-    cup.position.y = top / 2;
-    cup.renderOrder = 3;
-    g.add(cup);
-    const cupRim = new THREE.Mesh(new THREE.TorusGeometry(R + 0.15, 0.08, 8, 72), new THREE.MeshStandardMaterial({ color: '#f5f1ea', roughness: 0.3 }));
-    cupRim.rotation.x = Math.PI / 2;
-    cupRim.position.y = top;
-    g.add(cupRim);
+    // Quai cầm bên hông (phía trái, luôn trong tầm nhìn)
+    const ha = CUT_CENTER - 1.75;
+    const hd = new THREE.Vector3(Math.sin(ha), 0, Math.cos(ha));
+    const hp = (r: number, y: number) => new THREE.Vector3(hd.x * r, y, hd.z * r);
+    const handle = new THREE.CatmullRomCurve3([hp(Ro - 0.1, top * 0.86), hp(Ro + 1.3, top * 0.82), hp(Ro + 1.6, top * 0.62), hp(Ro + 1.3, top * 0.44), hp(Ro - 0.1, top * 0.4)]);
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(handle, 40, 0.55, 12, false), new THREE.MeshStandardMaterial({ color: '#2e2b29', roughness: 0.6 })));
 
     // Nước: hình trụ đơn vị, co giãn theo mực nước
     const waterMat = new THREE.MeshPhysicalMaterial({
@@ -251,32 +240,36 @@ export class CalorimeterScene {
     cap.position.set(probe.position.x, top + 3, probe.position.z);
     g.add(cap);
 
-    // Nắp: vành khuyên có khe mặt cắt và lỗ giữa cho sóng siêu âm
-    const hole = Math.min(2.9, R * 0.72);
-    const shape = new THREE.Shape();
-    const a0 = thetaStart - Math.PI / 2;
-    const a1 = a0 + thetaLength;
-    shape.absarc(0, 0, Ro + 0.3, a0, a1, false);
-    shape.absarc(0, 0, hole, a1, a0, true);
-    const lid = new THREE.Mesh(
-      new THREE.ExtrudeGeometry(shape, { depth: 0.7, bevelEnabled: false, curveSegments: 48 }),
-      new THREE.MeshStandardMaterial({ color: '#171513', roughness: 0.45, metalness: 0.2 }),
-    );
-    lid.rotation.x = -Math.PI / 2;
-    lid.position.y = top;
-    g.add(lid);
-
-    // Cảm biến siêu âm HC-SR04 trên giá đỡ
-    const pcbY = sensorY + 1.25;
-    const bracketMat = new THREE.MeshStandardMaterial({ color: '#6F6A60', metalness: 0.5, roughness: 0.4 });
-    for (const x of [-hole - 0.6, hole + 0.6]) {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.5, pcbY - top - 0.7, 0.5), bracketMat);
-      post.position.set(x, (pcbY + top + 0.7) / 2, 0);
-      g.add(post);
+    // Vòng cổ + nắp ren (khoét mặt cắt), lỗ giữa cho sóng siêu âm
+    const neckRing = new THREE.Mesh(new THREE.CylinderGeometry(Rn + 0.5, Rn + 0.5, 0.6, 72, 1, true, thetaStart, thetaLength), shellMat);
+    neckRing.position.y = top + 1.7;
+    g.add(neckRing);
+    const capY = top + 2.0;
+    // Hộp mạch in 3D màu đen trên nắp: trong suốt một phần để thấy HC-SR04, có khe thoáng và dây cáp
+    const boxW = 2 * Ro + 0.8, boxD = 2 * Ro - 0.6, boxH = 4.4;
+    const boxMat = new THREE.MeshPhysicalMaterial({ color: '#161514', roughness: 0.5, metalness: 0.1, transparent: true, opacity: 0.55, depthWrite: false });
+    const box = new THREE.Mesh(new THREE.BoxGeometry(boxW, boxH, boxD), boxMat);
+    box.position.y = capY + boxH / 2;
+    box.renderOrder = 5;
+    g.add(box);
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(box.geometry), new THREE.LineBasicMaterial({ color: '#5a5550' }));
+    edges.position.copy(box.position);
+    g.add(edges);
+    const ventMat = new THREE.MeshStandardMaterial({ color: '#0b0b0b', roughness: 0.9 });
+    for (let k = -3; k <= 3; k++) {
+      const vent = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1.6, 0.06), ventMat);
+      vent.position.set(k * 0.9, capY + boxH * 0.62, boxD / 2 + 0.02);
+      g.add(vent);
     }
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(2 * hole + 1.7, 0.35, 0.5), bracketMat);
-    beam.position.set(0, pcbY, -0.8);
-    g.add(beam);
+    const cable = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(boxW / 2, capY + boxH * 0.6, -boxD * 0.15), new THREE.Vector3(boxW / 2 + 1.6, capY + boxH * 0.6, -boxD * 0.2),
+      new THREE.Vector3(boxW / 2 + 3.2, capY - 3, -boxD * 0.3), new THREE.Vector3(boxW / 2 + 3.6, y0 + 0.4, -boxD * 0.45),
+      new THREE.Vector3(boxW / 2 + 6, y0 + 0.4, -boxD * 0.6),
+    ]);
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(cable, 60, 0.32, 10, false), new THREE.MeshStandardMaterial({ color: '#4a4744', roughness: 0.55 })));
+
+    // Cảm biến siêu âm HC-SR04 ở đáy hộp, nhìn xuống qua lỗ nắp
+    const pcbY = sensorY + 1.25;
     const pcb = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.18, 2.1), new THREE.MeshStandardMaterial({ color: '#2457A6', roughness: 0.5 }));
     pcb.position.set(0, pcbY + 0.1, 0);
     g.add(pcb);
@@ -320,7 +313,7 @@ export class CalorimeterScene {
     this.dimD = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineDashedMaterial({ color: '#F26722', dashSize: 0.5, gapSize: 0.35 }));
     g.add(this.dimH, this.dimD);
 
-    this.controls.target.set(0, sensorY * 0.48, 0);
+    this.controls.target.set(0, (top + 6.4) * 0.47, 0);
     this.controls.update();
   }
 
@@ -362,7 +355,7 @@ export class CalorimeterScene {
 
   resetView() {
     this.camera.position.copy(DEFAULT_CAMERA);
-    this.controls.target.set(0, this.geometry.sensorY * 0.48, 0);
+    this.controls.target.set(0, (this.geometry.top + 6.4) * 0.47, 0);
     this.controls.update();
   }
 
