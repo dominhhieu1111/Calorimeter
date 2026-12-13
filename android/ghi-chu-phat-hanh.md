@@ -2,10 +2,11 @@
 
 Tải file `.apk` ở mục **Assets** bên dưới. Cần Android 7.0 trở lên và có Internet.
 
-**Có gì mới (v1.2.0)**
-- Bỏ dữ liệu mô phỏng: app chỉ hiện số liệu khi ESP32 đang kết nối mạng; mất kết nối thì báo "ESP32 mất kết nối".
-- Màn hình TFT trên bình không còn chớp trắng mỗi lần bật/tắt dây đốt, chữ báo lỗi không tràn viền.
-- Đo mực nước HC-SR04 ổn định hơn; không lưu mốc "bình rỗng" sai.
+**Có gì mới (v1.3.0)**
+- Tính nước bay hơi khi đun: nhiệt dung riêng đo được đã trừ nhiệt hơi nước mang đi và dùng khối lượng nước trung bình.
+- Ô "Sau khi đun" ở trang Thí nghiệm: cân lại nước sau khi đun để dùng lượng bay hơi thật, máy tự chỉnh hệ số cho lần sau.
+- Hiệu chuẩn mực nước theo lượng nước đang có (ô "Đang có … ml"), không cần đổ hết nước.
+- Mô hình 3D có hình dạng bình giữ nhiệt thật (quai cầm, hộp mạch đen trên nắp), không vẽ nước khi chưa có số đo.
 
 **Cài đặt**
 1. Mở file `.apk` trên điện thoại.
