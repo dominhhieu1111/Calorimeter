@@ -24,6 +24,8 @@ const CUT = THREE.MathUtils.degToRad(110); // Góc khoét mặt cắt
 const CUT_CENTER = THREE.MathUtils.degToRad(35); // Hướng mặt cắt (trùng góc nhìn mặc định)
 const BUBBLES = 70;
 const DEFAULT_CAMERA = new THREE.Vector3(40, 30, 58);
+// Chỉ cho xoay quanh mặt cắt (±40°): xoay sang phía sau thì chỉ thấy vỏ tối, trông như bình bị che mất một nửa.
+const SWING = THREE.MathUtils.degToRad(40);
 
 class Helix extends THREE.Curve<THREE.Vector3> {
   constructor(private radius: number, private y0: number, private y1: number, private turns: number) {
@@ -70,7 +72,8 @@ export class CalorimeterScene {
   private dimD!: THREE.Line;
   private builtKey = '';
 
-  private target = { h: 15, temp: 25, heat: 0 };
+  private target = { h: 0, temp: 25, heat: 0 };
+  private swingFlipAt = 0;
   private view = { h: 15, temp: 25, heat: 0 };
   private state: SceneState | null = null;
   private tmp = new THREE.Vector3();
@@ -95,6 +98,8 @@ export class CalorimeterScene {
     this.controls.minDistance = 28;
     this.controls.maxDistance = 120;
     this.controls.maxPolarAngle = Math.PI * 0.62;
+    this.controls.minAzimuthAngle = CUT_CENTER - SWING;
+    this.controls.maxAzimuthAngle = CUT_CENTER + SWING;
     this.controls.autoRotate = true;
     this.controls.autoRotateSpeed = 0.6;
     this.controls.update();
@@ -335,7 +340,8 @@ export class CalorimeterScene {
     this.state = s;
     this.build(s);
     const { top } = this.geometry;
-    if (s.heightCm !== null) this.target.h = THREE.MathUtils.clamp(s.heightCm, 0, top - 0.2);
+    // Không có số đo mực nước (HC-SR04 mất sóng / ESP32 mất kết nối): không vẽ nước cũ, khớp với ô "-- ml".
+    this.target.h = s.heightCm !== null && s.sensorOk ? THREE.MathUtils.clamp(s.heightCm, 0, top - 0.2) : 0;
     if (s.tempC !== null) this.target.temp = s.tempC;
     this.target.heat = s.powerW !== null ? THREE.MathUtils.clamp(s.powerW / 60, 0, 1) : 0;
   }
@@ -438,6 +444,15 @@ export class CalorimeterScene {
     this.updateWaves(t, h, sensorY);
     this.updateDimensions(h, sensorY);
 
+    // Tự xoay qua lại trong khoảng cho phép thay vì quay tròn
+    if (this.controls.autoRotate) {
+      const az = this.controls.getAzimuthalAngle();
+      const now = performance.now();
+      if ((az >= CUT_CENTER + SWING - 0.02 || az <= CUT_CENTER - SWING + 0.02) && now - this.swingFlipAt > 1500) {
+        this.controls.autoRotateSpeed *= -1;
+        this.swingFlipAt = now;
+      }
+    }
     this.controls.update();
     this.renderer.render(this.scene, this.camera);
     this.updateLabels(h, sensorY);
