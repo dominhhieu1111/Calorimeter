@@ -68,9 +68,9 @@ export function KpiRow({ data }: { data: Dashboard }) {
         delta={deltaOver(pts, 'p')} deltaUnit="W" spark={tail.map((p) => p.p)} color="var(--ink)" />
       <Kpi label="Điện áp / Dòng điện" icon="plug" value={fmt(live?.u, 2)} unit="V" sub={`I = ${fmt(live?.i, 3)} A`}
         delta={deltaOver(pts, 'u')} deltaUnit="V" deltaDigits={2} spark={tail.map((p) => p.u)} color="var(--warning)" />
-      <Kpi label="Thể tích nước" icon="drop" value={isNum(live?.v) ? fmt(live!.v, 0) : '--'} unit="ml"
-        sub={`${fmt(live?.pct, 0)} % bình 1,5 L · h ${fmt(live?.h, 1)} cm`}
-        delta={deltaOver(pts, 'v')} deltaUnit="ml" deltaDigits={0} spark={tail.map((p) => p.v)} color="var(--success)" />
+      <Kpi label="Mực nước" icon="drop" value={fmt(live?.h, 1)} unit="cm"
+        sub={`HC-SR04 → mặt nước ${fmt(live?.d, 1)} cm`}
+        delta={deltaOver(pts, 'h')} deltaUnit="cm" deltaDigits={1} spark={tail.map((p) => p.h)} color="var(--success)" />
     </div>
   );
 }
@@ -166,11 +166,11 @@ export function AnomalyCard({ anomalies }: { anomalies: Anomalies }) {
 }
 
 // --------------------------------------------------------------- Lịch sử
-type Metric = 't' | 'p' | 'v';
+type Metric = 't' | 'p' | 'h';
 const METRICS: Record<Metric, { label: string; unit: string; digits: number; color: string }> = {
   t: { label: 'Nhiệt độ', unit: '°C', digits: 2, color: 'var(--accent)' },
   p: { label: 'Công suất', unit: 'W', digits: 1, color: 'var(--ink)' },
-  v: { label: 'Mực nước', unit: 'ml', digits: 0, color: 'var(--success)' },
+  h: { label: 'Mực nước', unit: 'cm', digits: 1, color: 'var(--success)' },
 };
 
 export function HistoryCard({ data, range, onRange }: { data: Dashboard; range: RangeMinutes; onRange: (r: RangeMinutes) => void }) {

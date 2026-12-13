@@ -48,9 +48,10 @@ test('nextRun + mqttToSample: tự tính Q tỏa, Q thu, hiệu suất, lần đ
   assert.equal(run.qe, 4200);
   const s = mqttToSample({ ...base, heater_on: true, power_w: 42, temperature_c: 30.5 }, VESSEL, run, T0 + 102000);
   assert.equal(s.v, 1200); // 80 % × 1500 ml
-  assert.equal(s.qw, 2508); // 1,2 kg × 4180 × 0,5 °C
-  assert.equal(s.cw, 7000); // 4200 J / (1,2 kg × 0,5 °C)
-  // Khối lượng nước nhập tay 1000 g thay cho thể tích HC-SR04.
+  // HC-SR04 chỉ đo chiều cao: chưa nhập khối lượng cân thì không tính Q thu, c đo.
+  assert.equal(s.qw, null);
+  assert.equal(s.cw, null);
+  // Khối lượng nước cân rồi nhập tay 1000 g.
   const m = mqttToSample({ ...base, heater_on: true, power_w: 42, temperature_c: 30.5 }, VESSEL, run, T0 + 102000, 1000);
   assert.equal(m.qw, 2090); // 1 kg × 4180 × 0,5 °C
   assert.equal(m.cw, 8400); // 4200 J / (1 kg × 0,5 °C)

@@ -150,9 +150,9 @@ export class DashboardService {
     return this.waterInfo();
   }
 
-  // Khối lượng nước dùng để tính (g): số nhập tay nếu có, không thì thể tích HC-SR04 (1 ml ≈ 1 g).
-  massFor(sample) {
-    return isNum(this.water.manualG) ? this.water.manualG : sample && isNum(sample.v) ? sample.v : null;
+  // Khối lượng nước dùng để tính (g): chỉ lấy số cân trước rồi nhập tay. HC-SR04 chỉ đo chiều cao mực nước.
+  massFor() {
+    return isNum(this.water.manualG) ? this.water.manualG : null;
   }
 
   // Chỉ số còn thiếu để tính c đo = Q tỏa / (m·ΔT). Còn thiếu thì không cho bật PTC:
@@ -416,7 +416,7 @@ export class DashboardService {
       }
     }
     const m0 = this.massFor(pick);
-    const mass = !isNum(m0) ? null : isNum(this.water.manualG) ? m0 - ev / 2 : m0 + ev / 2;
+    const mass = isNum(m0) ? m0 - ev / 2 : null;
 
     return {
       run,

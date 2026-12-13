@@ -1,7 +1,7 @@
 // Ô nhập khối lượng nước (g), dùng ở thẻ Điều khiển PTC và trang Thí nghiệm.
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { ApiError, setEndMass, setWaterMass } from '../api';
-import { fmt, isNum } from '../format';
+import { fmt } from '../format';
 import { readPin, savePin } from '../pin';
 import type { Dashboard } from '../types';
 import { Icon } from './Icon';
@@ -100,7 +100,7 @@ export function WaterForm({ data, className = '', onSaved }: { data: Dashboard; 
     <form className={`target-row water-form ${className}`} onSubmit={submit} noValidate>
       <label htmlFor={id}><Icon name="drop" size={16} /> Khối lượng nước</label>
       <input id={id} type="number" inputMode="decimal" min={MIN_G / unit.g} max={MAX_G / unit.g} step="any" value={draft}
-        placeholder={isNum(water?.sensorMl) ? inUnit(water!.sensorMl!, unit.g) : ''} onChange={(e) => setDraft(e.target.value)} />
+        placeholder="cân trước" onChange={(e) => setDraft(e.target.value)} />
       <select aria-label="Đơn vị" value={unit.id} onChange={(e) => changeUnit(e.target.value)}>
         {UNITS.map((u) => <option key={u.id} value={u.id}>{u.label}</option>)}
       </select>

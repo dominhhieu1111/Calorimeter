@@ -17,7 +17,7 @@ export function integrateEnergyJ(samples) {
   return joules;
 }
 
-// massG: khối lượng nước nhập tay trước khi đun (g); không có thì dùng thể tích HC-SR04 của mẫu cuối (1 ml ≈ 1 g).
+// massG: khối lượng nước cân trước khi đun, nhập tay (g). HC-SR04 chỉ đo chiều cao, không dùng làm khối lượng.
 // endG: khối lượng cân lại sau khi đun (g): có thì dùng lượng bay hơi thật thay cho số ước tính.
 export function energySummary(samples, { now = Date.now(), massG = null, endG = null } = {}) {
   const last = samples[samples.length - 1] ?? null;
@@ -40,9 +40,9 @@ export function energySummary(samples, { now = Date.now(), massG = null, endG = 
     evapSource = 'measured';
   }
   const ev = isNum(evapG) ? evapG : 0;
-  const mass = manual ? massG : last && isNum(last.v) ? last.v : null;
-  // Khối lượng trung bình trong lần đo: nhập tay là khối lượng đầu, HC-SR04 là khối lượng hiện tại.
-  const massAvg = !isNum(mass) ? null : manual ? mass - ev / 2 : mass + ev / 2;
+  const mass = manual ? massG : null;
+  // Khối lượng trung bình trong lần đo (khối lượng đầu trừ nửa lượng bay hơi).
+  const massAvg = isNum(mass) ? mass - ev / 2 : null;
   const qw = isNum(massAvg) && isNum(dT) ? (massAvg / 1000) * WATER_C * dT : null;
   const qIn = isNum(qe) ? qe - (isNum(qv) ? qv : 0) : null;
   const cw = !last ? null : specificHeat(qIn, massAvg, dT);
@@ -60,7 +60,7 @@ export function energySummary(samples, { now = Date.now(), massG = null, endG = 
     specificHeatRef: WATER_C,
     specificHeatErrPct: specificHeatErrorPct(cw),
     massG: isNum(mass) ? round(mass, 0) : null,
-    massSource: manual ? 'manual' : isNum(mass) ? 'sensor' : null,
+    massSource: manual ? 'manual' : null,
     runSeconds: last && isNum(last.sec) ? last.sec : null,
     kWhRun: qe !== null ? round(qe / 3.6e6, 5) : null,
     kWh24h: round(joules24h / 3.6e6, 4),

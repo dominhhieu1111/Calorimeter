@@ -58,7 +58,7 @@ function SceneCard({ data, autoRotate, onToggleRotate, resetKey, onReset, active
         <dl className="scene-readout">
           <div><dt>Nhiệt độ</dt><dd className="mono">{fmt(live?.t, 1)} °C</dd></div>
           <div><dt>Công suất</dt><dd className="mono">{fmt(live?.p, 1)} W</dd></div>
-          <div><dt>Nước</dt><dd className="mono">{isNum(live?.v) ? fmt(live!.v, 0) : '--'} ml</dd></div>
+          <div><dt>Mực nước</dt><dd className="mono">{fmt(live?.h, 1)} cm</dd></div>
         </dl>
         <p className="scene-hint">Kéo để xoay · cuộn để phóng to</p>
       </div>

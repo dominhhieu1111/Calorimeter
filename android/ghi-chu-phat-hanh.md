@@ -2,10 +2,10 @@
 
 Tải file `.apk` ở mục **Assets** bên dưới. Cần Android 7.0 trở lên và có Internet.
 
-**Có gì mới (v1.4.0)**
-- Hiệu chuẩn mực nước theo chiều cao: đo chiều cao cột nước bằng thước, nhập vào ô "Mực nước thật … cm" rồi bấm Lưu (không cần đổ hết nước, không liên quan khối lượng).
-- Tính nước bay hơi khi đun: nhiệt dung riêng đo được đã trừ nhiệt hơi nước mang đi; ô "Sau khi đun" ở trang Thí nghiệm để nhập khối lượng cân lại.
-- Mô hình 3D có hình dạng bình giữ nhiệt thật (quai cầm, hộp mạch đen trên nắp).
+**Có gì mới (v1.5.0)**
+- Mực nước chỉ hiện chiều cao cột nước (cm) do HC-SR04 tự đo; bỏ ô nhập mực nước và nút "Đầy 1,5 L", chỉ còn nút "Bình rỗng".
+- Khối lượng nước chỉ lấy số cân trước rồi nhập tay (không suy từ HC-SR04) để tính nhiệt lượng, nhiệt dung riêng.
+- Tính nước bay hơi khi đun; ô "Sau khi đun" ở trang Thí nghiệm để nhập khối lượng cân lại.
 
 **Cài đặt**
 1. Mở file `.apk` trên điện thoại.

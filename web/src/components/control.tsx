@@ -63,7 +63,6 @@ export function ControlCard({ data, refresh }: { data: Dashboard; refresh: () =>
   const [pending, setPending] = useState<{ id: string; cmd: ControlCommand; since: number } | null>(null);
   const savedTarget = isNum(live?.target) ? live!.target! : null; // mốc tự ngắt đang lưu trên thiết bị
   const [targetDraft, setTargetDraft] = useState(savedTarget !== null ? String(savedTarget) : '');
-  const [calCm, setCalCm] = useState('');
   const queued = useRef<ControlCommand | null>(null);
 
   // Thiết bị báo mốc mới thì ô hiện theo; đang gõ dở thì không bị ghi đè vì mốc không đổi.
@@ -163,16 +162,6 @@ export function ControlCard({ data, refresh }: { data: Dashboard; refresh: () =>
     send({ cmd: 'set_target', value });
   }
 
-  // Hiệu chuẩn mực nước theo chiều cao cột nước đo bằng thước (cm), không cần đổ hết nước.
-  function submitCalHeight(e: FormEvent) {
-    e.preventDefault();
-    const value = Number(calCm.replace(',', '.'));
-    if (!calCm.trim() || !Number.isFinite(value) || value < 0.5 || value > 60) {
-      setFeedback({ text: 'Nhập chiều cao cột nước đo bằng thước, từ 0,5 đến 60 cm.', tone: 'bad' });
-      return;
-    }
-    send({ cmd: 'cal_height', value: Math.round(value * 10) / 10 });
-  }
 
   const disabled = locked || !control.ready || Boolean(pending);
   // Thiếu chỉ số để tính c đo thì không cho bật (máy chủ cũng chặn); tắt thì lúc nào cũng được.
@@ -223,18 +212,9 @@ export function ControlCard({ data, refresh }: { data: Dashboard; refresh: () =>
 
       <div className="target-row cal-row">
         <span className="cal-row__label"><Icon name="drop" size={16} /> Hiệu chuẩn mực nước</span>
-        <button type="button" className="btn btn--small" disabled={disabled} title="Bình chưa có nước"
+        <button type="button" className="btn btn--small" disabled={disabled} title="Bình chưa có nước: HC-SR04 đo khoảng cách tới đáy làm mốc chiều cao 0"
           onClick={() => send({ cmd: 'cal_empty' })}>Bình rỗng</button>
-        <button type="button" className="btn btn--small" disabled={disabled} title="Đã đổ đúng 1,5 L nước"
-          onClick={() => send({ cmd: 'cal_full' })}>Đầy 1,5 L</button>
       </div>
-      <form className="target-row" noValidate onSubmit={submitCalHeight}>
-        <label htmlFor="cal-cm-input" title="Đo chiều cao cột nước trong bình bằng thước, nhập số cm rồi bấm Lưu">Mực nước thật</label>
-        <input id="cal-cm-input" type="number" inputMode="decimal" min={0.5} max={60} step={0.1} value={calCm} placeholder="5,3"
-          onChange={(e) => setCalCm(e.target.value)} />
-        <span>cm</span>
-        <button type="submit" className="btn btn--small" disabled={disabled}>Lưu</button>
-      </form>
 
       {askPin && (
         <form className="pin-row" onSubmit={submitPin}>

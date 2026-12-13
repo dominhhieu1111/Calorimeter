@@ -105,7 +105,7 @@ Cần `secrets.h` thật mới biên dịch được (thiếu thì `#error "Chua
   **c đo = (Q tỏa − Q bay hơi) / (m_tb·ΔT)**, m_tb = m đầu − Δm/2. Nhập khối lượng cân lại sau khi đun (`POST /api/water/end`,
   ô "Sau khi đun" ở trang Thí nghiệm) thì dùng Δm thật và tự chỉnh K (lưu `data/settings.json`). K mặc định là ước lượng.
 - `lib/service.js`: kho mẫu 24 h, chỉ trả số liệu tức thời khi ESP32 online (mô phỏng chỉ khi `SIMULATE=on`), **khối lượng nước nhập tay** (`setWaterMass`, lưu
-  `data/settings.json`, dùng thay thể tích cảm biến; **bắt buộc có mới bật được PTC**, xem `missingInputs`), `runPoint` (số liệu tại mốc t), `device().wifi`.
+  `data/settings.json`; **khối lượng chỉ lấy số cân nhập tay, HC-SR04 chỉ đo chiều cao mực nước**, web hiện mực nước bằng cm; **bắt buộc có mới bật được PTC**, xem `missingInputs`), `runPoint` (số liệu tại mốc t), `device().wifi`.
 - `lib/energy.js` (Q, c đo, khối lượng đang dùng), `anomaly.js` (luật cảnh báo, có `heat_loss` khi c đo > 2 × 4180),
   `regression.js` (dự đoán: hồi quy tuyến tính 15 phút), `chat.js` (Groq: Llama 3.3, dự phòng GPT-OSS; lỗi thì trợ lý
   nội bộ), `validate.js`.

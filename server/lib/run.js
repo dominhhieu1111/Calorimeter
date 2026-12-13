@@ -47,7 +47,8 @@ export function mqttToSample(data, vessel, run, now, manualG = null) {
   // Khối lượng nước giảm dần do bay hơi: dùng khối lượng trung bình của lần đo, và trừ nhiệt hơi nước mang đi.
   const evapG = (run.evapKg ?? 0) * 1000;
   const qv = run.qEvap ?? 0;
-  const mass = isNum(manualG) ? manualG - evapG / 2 : isNum(v) ? v + evapG / 2 : null;
+  // Khối lượng chỉ lấy số cân nhập tay; HC-SR04 chỉ đo chiều cao mực nước.
+  const mass = isNum(manualG) ? manualG - evapG / 2 : null;
   const qw = isNum(mass) && isNum(dT) ? (mass / 1000) * WATER_C * dT : null;
 
   return {
