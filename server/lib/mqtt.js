@@ -170,10 +170,10 @@ export function validateControl(payload) {
     if (value !== undefined) return { ok: false, error: 'unexpected_field' };
     return { ok: true, command: { cmd } };
   }
-  // Hiệu chuẩn theo lượng nước đang có trong bình (ml, đã đong), không cần đổ hết nước.
-  if (cmd === 'cal_volume') {
-    if (typeof value !== 'number' || !Number.isFinite(value) || value < 50 || value > 1500) return { ok: false, error: 'invalid_value' };
-    return { ok: true, command: { cmd, value: Math.round(value) } };
+  // Hiệu chuẩn mực nước theo chiều cao cột nước đo bằng thước (cm), không cần đổ hết nước.
+  if (cmd === 'cal_height') {
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0.5 || value > 60) return { ok: false, error: 'invalid_value' };
+    return { ok: true, command: { cmd, value: Math.round(value * 10) / 10 } };
   }
   // Chỉ gửi tên mạng; thiết bị dùng mật khẩu đã lưu sẵn, mạng lạ thì thiết bị bỏ qua.
   if (cmd === 'wifi_connect') {

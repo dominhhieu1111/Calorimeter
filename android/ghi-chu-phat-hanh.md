@@ -2,11 +2,10 @@
 
 Tải file `.apk` ở mục **Assets** bên dưới. Cần Android 7.0 trở lên và có Internet.
 
-**Có gì mới (v1.3.0)**
-- Tính nước bay hơi khi đun: nhiệt dung riêng đo được đã trừ nhiệt hơi nước mang đi và dùng khối lượng nước trung bình.
-- Ô "Sau khi đun" ở trang Thí nghiệm: cân lại nước sau khi đun để dùng lượng bay hơi thật, máy tự chỉnh hệ số cho lần sau.
-- Hiệu chuẩn mực nước theo lượng nước đang có (ô "Đang có … ml"), không cần đổ hết nước.
-- Mô hình 3D có hình dạng bình giữ nhiệt thật (quai cầm, hộp mạch đen trên nắp), không vẽ nước khi chưa có số đo.
+**Có gì mới (v1.4.0)**
+- Hiệu chuẩn mực nước theo chiều cao: đo chiều cao cột nước bằng thước, nhập vào ô "Mực nước thật … cm" rồi bấm Lưu (không cần đổ hết nước, không liên quan khối lượng).
+- Tính nước bay hơi khi đun: nhiệt dung riêng đo được đã trừ nhiệt hơi nước mang đi; ô "Sau khi đun" ở trang Thí nghiệm để nhập khối lượng cân lại.
+- Mô hình 3D có hình dạng bình giữ nhiệt thật (quai cầm, hộp mạch đen trên nắp).
 
 **Cài đặt**
 1. Mở file `.apk` trên điện thoại.

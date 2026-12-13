@@ -36,7 +36,7 @@ export function fetchRunPoint(sec: number | null, signal?: AbortSignal) {
 export type ControlCommand =
   | { cmd: 'on' | 'off' | 'cal_empty' | 'cal_full' | 'wifi_scan' }
   | { cmd: 'set_target'; value: number | null }
-  | { cmd: 'cal_volume'; value: number }
+  | { cmd: 'cal_height'; value: number }
   | { cmd: 'wifi_connect'; value: string };
 
 export function sendControl(command: ControlCommand, pin: string | null) {

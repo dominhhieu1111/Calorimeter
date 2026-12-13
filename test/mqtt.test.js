@@ -210,10 +210,11 @@ test('HC-SR04: lệnh hiệu chuẩn và chiều cao cột nước đã hiệu c
   assert.deepEqual(validateControl({ cmd: 'cal_empty' }), { ok: true, command: { cmd: 'cal_empty' } });
   assert.deepEqual(validateControl({ cmd: 'cal_full' }), { ok: true, command: { cmd: 'cal_full' } });
   assert.equal(validateControl({ cmd: 'cal_full', value: 1 }).error, 'unexpected_field');
-  assert.deepEqual(validateControl({ cmd: 'cal_volume', value: 450.4 }), { ok: true, command: { cmd: 'cal_volume', value: 450 } });
-  assert.equal(validateControl({ cmd: 'cal_volume', value: 20 }).error, 'invalid_value');
-  assert.equal(validateControl({ cmd: 'cal_volume', value: '450' }).error, 'invalid_value');
-  assert.equal(validateControl({ cmd: 'cal_volume' }).error, 'invalid_value');
+  assert.deepEqual(validateControl({ cmd: 'cal_height', value: 5.34 }), { ok: true, command: { cmd: 'cal_height', value: 5.3 } });
+  assert.equal(validateControl({ cmd: 'cal_height', value: 0.2 }).error, 'invalid_value');
+  assert.equal(validateControl({ cmd: 'cal_height', value: '5' }).error, 'invalid_value');
+  assert.equal(validateControl({ cmd: 'cal_height' }).error, 'invalid_value');
+  assert.equal(validateControl({ cmd: 'cal_volume', value: 450 }).error, 'invalid_cmd');
 
   const r = parseDataMessage(msg({ device_id: 'd', heater_on: false, level_pct: 50, distance_cm: 14, level_cm: 10, tank_cm: 20, empty_cm: 24 }));
   const s = mqttToSample(r.data, VESSEL, nextRun(null, r.data, 1000), 1000);

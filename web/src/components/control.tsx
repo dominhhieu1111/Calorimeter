@@ -33,7 +33,7 @@ const DEVICE_REASONS: Record<string, string> = {
   no_level: 'HC-SR04 chưa đo được khoảng cách',
   too_low: 'cột nước quá thấp, hãy hiệu chuẩn bình rỗng trước',
   too_close: 'cảm biến chỉ đo được dưới 8 cm: gắn cảm biến trên nắp, hướng thẳng xuống đáy bình rỗng rồi bấm lại',
-  bad_cal: 'số ml nhập vào không khớp khoảng cách đo được, kiểm tra lại lượng nước và vị trí cảm biến',
+  bad_cal: 'chiều cao nhập vào không khớp khoảng cách đo được, kiểm tra lại số đo và vị trí cảm biến',
 };
 const MISSING: Record<MissingInput, string> = {
   mass: 'khối lượng nước',
@@ -63,7 +63,7 @@ export function ControlCard({ data, refresh }: { data: Dashboard; refresh: () =>
   const [pending, setPending] = useState<{ id: string; cmd: ControlCommand; since: number } | null>(null);
   const savedTarget = isNum(live?.target) ? live!.target! : null; // mốc tự ngắt đang lưu trên thiết bị
   const [targetDraft, setTargetDraft] = useState(savedTarget !== null ? String(savedTarget) : '');
-  const [calMl, setCalMl] = useState('');
+  const [calCm, setCalCm] = useState('');
   const queued = useRef<ControlCommand | null>(null);
 
   // Thiết bị báo mốc mới thì ô hiện theo; đang gõ dở thì không bị ghi đè vì mốc không đổi.
@@ -89,7 +89,7 @@ export function ControlCard({ data, refresh }: { data: Dashboard; refresh: () =>
       else if (c.cmd === 'off') text = 'Thiết bị xác nhận: PTC đã TẮT.';
       else if (c.cmd === 'cal_empty') text = 'Đã lưu hiệu chuẩn bình rỗng (khoảng cách cảm biến → đáy).';
       else if (c.cmd === 'cal_full') text = 'Đã lưu hiệu chuẩn bình đầy: mực nước hiện tại = 100 %.';
-      else if (c.cmd === 'cal_volume') text = `Đã hiệu chuẩn: mực nước hiện tại = ${c.value} ml.`;
+      else if (c.cmd === 'cal_height') text = `Đã hiệu chuẩn: mực nước hiện tại cao ${c.value} cm.`;
       else if ('value' in c && c.value !== null) text = `Thiết bị xác nhận: PTC sẽ tự ngắt ở ${c.value} °C.`;
       else text = 'Thiết bị xác nhận: đã bỏ mốc tự ngắt.';
       setFeedback({ text, tone: 'ok' });
@@ -163,15 +163,15 @@ export function ControlCard({ data, refresh }: { data: Dashboard; refresh: () =>
     send({ cmd: 'set_target', value });
   }
 
-  // Hiệu chuẩn theo lượng nước đã đong đang có trong bình (không cần đổ hết nước).
-  function submitCalVolume(e: FormEvent) {
+  // Hiệu chuẩn mực nước theo chiều cao cột nước đo bằng thước (cm), không cần đổ hết nước.
+  function submitCalHeight(e: FormEvent) {
     e.preventDefault();
-    const value = Number(calMl.replace(',', '.'));
-    if (!calMl.trim() || !Number.isFinite(value) || value < 50 || value > 1500) {
-      setFeedback({ text: 'Nhập lượng nước đang có trong bình, từ 50 đến 1500 ml.', tone: 'bad' });
+    const value = Number(calCm.replace(',', '.'));
+    if (!calCm.trim() || !Number.isFinite(value) || value < 0.5 || value > 60) {
+      setFeedback({ text: 'Nhập chiều cao cột nước đo bằng thước, từ 0,5 đến 60 cm.', tone: 'bad' });
       return;
     }
-    send({ cmd: 'cal_volume', value: Math.round(value) });
+    send({ cmd: 'cal_height', value: Math.round(value * 10) / 10 });
   }
 
   const disabled = locked || !control.ready || Boolean(pending);
@@ -228,11 +228,11 @@ export function ControlCard({ data, refresh }: { data: Dashboard; refresh: () =>
         <button type="button" className="btn btn--small" disabled={disabled} title="Đã đổ đúng 1,5 L nước"
           onClick={() => send({ cmd: 'cal_full' })}>Đầy 1,5 L</button>
       </div>
-      <form className="target-row" noValidate onSubmit={submitCalVolume}>
-        <label htmlFor="cal-ml-input" title="Đổ một lượng nước đã đong vào bình, nhập số ml rồi bấm Lưu">Đang có</label>
-        <input id="cal-ml-input" type="number" inputMode="numeric" min={50} max={1500} step={10} value={calMl} placeholder="450"
-          onChange={(e) => setCalMl(e.target.value)} />
-        <span>ml</span>
+      <form className="target-row" noValidate onSubmit={submitCalHeight}>
+        <label htmlFor="cal-cm-input" title="Đo chiều cao cột nước trong bình bằng thước, nhập số cm rồi bấm Lưu">Mực nước thật</label>
+        <input id="cal-cm-input" type="number" inputMode="decimal" min={0.5} max={60} step={0.1} value={calCm} placeholder="5,3"
+          onChange={(e) => setCalCm(e.target.value)} />
+        <span>cm</span>
         <button type="submit" className="btn btn--small" disabled={disabled}>Lưu</button>
       </form>
 

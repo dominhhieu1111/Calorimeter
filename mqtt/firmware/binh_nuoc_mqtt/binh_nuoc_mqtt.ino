@@ -902,8 +902,9 @@ static bool validCommandId(const char *id) {
   return true;
 }
 
-// Schema: {"cmd":"on"|"off"|"set_target"|"cal_empty"|"cal_full"|"cal_volume"|"wifi_scan"|"wifi_connect",
-//          "value": số|null (set_target), số ml 50–1500 (cal_volume) hoặc tên mạng (wifi_connect),
+// Schema: {"cmd":"on"|"off"|"set_target"|"cal_empty"|"cal_full"|"cal_height"|"cal_volume"|"wifi_scan"|"wifi_connect",
+//          "value": số|null (set_target), chiều cao cột nước cm 0,5–60 (cal_height), số ml 50–1500 (cal_volume)
+//          hoặc tên mạng (wifi_connect),
 //          "id": chuỗi ≤ 32 ký tự (tuỳ chọn), "ts": giờ Unix ms lúc server gửi (tuỳ chọn)}
 void handleCommand(const char *json, size_t len) {
   JsonDocument doc;
@@ -976,6 +977,28 @@ void handleCommand(const char *json, size_t len) {
       tankPrefs.putFloat("empty", sensorToBottomCm);
       LOGI("CMD", "Hieu chuan binh rong: cam bien -> day %.1f cm", sensorToBottomCm);
       setAck(id, true, nullptr);
+    }
+  } else if (strcmp(cmd, "cal_height") == 0) {
+    // Hiệu chuẩn mực nước theo chiều cao: value = chiều cao cột nước đo bằng thước (cm), không liên quan khối lượng.
+    // Cảm biến → đáy = khoảng cách HC-SR04 đo tới mặt nước + chiều cao cột nước.
+    JsonVariantConst value = doc["value"];
+    const float hCm = (value.is<float>() || value.is<int>()) ? value.as<float>() : NAN;
+    if (!isValidNumber(hCm) || hCm < 0.5f || hCm > 60.0f) {
+      setAck(id, false, "bad_value");
+    } else if (!isValidNumber(distanceCm)) {
+      LOGI("CMD", "Tu choi cal_height: HC-SR04 chua do duoc");
+      setAck(id, false, "no_level");
+    } else {
+      const float bottom = distanceCm + hCm;
+      if (bottom < US_CAL_EMPTY_MIN_CM || bottom > US_MAX_CM) {
+        LOGI("CMD", "Tu choi cal_height: suy ra cam bien -> day %.1f cm, khong hop ly", bottom);
+        setAck(id, false, "bad_cal");
+      } else {
+        sensorToBottomCm = bottom;
+        tankPrefs.putFloat("empty", sensorToBottomCm);
+        LOGI("CMD", "Hieu chuan theo chieu cao %.1f cm: d = %.1f cm, cam bien -> day %.1f cm", hCm, distanceCm, sensorToBottomCm);
+        setAck(id, true, nullptr);
+      }
     }
   } else if (strcmp(cmd, "cal_volume") == 0) {
     // Trong bình đang có đúng value ml nước (đã đong): cảm biến → đáy = d + cột nước của value ml.
