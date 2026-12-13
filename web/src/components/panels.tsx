@@ -224,7 +224,7 @@ export function EnergyCard({ energy }: { energy: Energy }) {
     <Card id="nang-luong" title="Cân bằng năng lượng" icon="bolt" className="span-4" dark>
       <Gauge value={energy.specificHeat} reference={energy.specificHeatRef ?? 4180} />
       <p className="gauge__label">
-        c đo, J/(kg·K) · sai số {fmt(energy.specificHeatErrPct, 1)} %
+        c đo, J/(kg·K) · sai số {fmt(energy.specificHeatErrPct, 1)} % · đã trừ bay hơi
       </p>
       <div className="balance" role="img" aria-label={`Q thu chiếm ${fmt(pct, 0)} phần trăm Q tỏa`}>
         <span style={{ width: `${pct}%` }} />
@@ -232,8 +232,10 @@ export function EnergyCard({ energy }: { energy: Energy }) {
       <dl className="energy">
         <div><dt><i className="sw sw--accent" aria-hidden="true" />Q thu (nước)</dt><dd className="mono">{fmt(isNum(energy.qwJ) ? energy.qwJ / 1000 : null, 2)} kJ</dd></div>
         <div><dt><i className="sw" aria-hidden="true" />Q tỏa (điện)</dt><dd className="mono">{fmt(isNum(energy.qeJ) ? energy.qeJ / 1000 : null, 2)} kJ</dd></div>
-        <div><dt>Thất thoát</dt><dd className="mono">{fmt(isNum(energy.lossJ) ? energy.lossJ / 1000 : null, 2)} kJ</dd></div>
+        <div><dt>Nhiệt bay hơi</dt><dd className="mono">{fmt(isNum(energy.qEvapJ) ? energy.qEvapJ / 1000 : null, 2)} kJ</dd></div>
+        <div><dt>Thất thoát khác</dt><dd className="mono">{fmt(isNum(energy.lossJ) ? energy.lossJ / 1000 : null, 2)} kJ</dd></div>
         <div><dt>Nước{energy.massSource === 'manual' ? ' (nhập tay)' : ''}</dt><dd className="mono">{fmt(energy.massG, 0)} g</dd></div>
+        <div><dt>Bay hơi {energy.evapSource === 'measured' ? '(đã cân)' : '(ước tính)'}</dt><dd className="mono">{fmt(energy.evapG, 1)} g</dd></div>
         <div><dt>Thời gian đo</dt><dd className="mono">{fmtDuration(energy.runSeconds)}</dd></div>
         <div><dt>Điện năng lần đo</dt><dd className="mono">{fmt(energy.kWhRun, 4)} kWh</dd></div>
       </dl>

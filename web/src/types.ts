@@ -116,6 +116,11 @@ export interface Energy {
   specificHeatErrPct: Num;
   massG: Num;
   massSource: 'manual' | 'sensor' | null;
+  qEvapJ?: Num; // nhiệt hơi nước mang đi
+  evapG?: Num; // nước bay hơi trong lần đo (g)
+  evapSource?: 'estimate' | 'measured' | null;
+  massAvgG?: Num; // khối lượng trung bình dùng để tính c đo
+  endG?: Num; // khối lượng cân lại sau khi đun
   runSeconds: Num;
   kWhRun: Num;
   kWh24h: Num;
@@ -220,7 +225,7 @@ export interface Dashboard {
     pollSeconds: number;
     ai: { llm: boolean; model: string | null } | null;
     control: ControlMeta;
-    water?: { manualG: Num; sensorMl: Num };
+    water?: { manualG: Num; sensorMl: Num; endG?: Num; evapCalibrated?: boolean };
   };
 }
 

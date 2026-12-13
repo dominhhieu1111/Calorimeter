@@ -56,6 +56,14 @@ export function setWaterMass(g: number | null, pin: string | null) {
   });
 }
 
+export function setEndMass(g: number | null, pin: string | null) {
+  return request<{ ok: true; water: { manualG: number | null; endG: number | null } }>('/api/water/end', {
+    method: 'POST',
+    body: JSON.stringify({ g }),
+    headers: pin ? { 'X-Control-PIN': pin } : {},
+  });
+}
+
 export type ExperimentCommand =
   | { action: 'start'; type: 'mix'; m1: number; m2: number; t2: number; c2: number }
   | { action: 'start'; type: 'ice'; m1: number; m2: number; t2: number }

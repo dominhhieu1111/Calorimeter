@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { AnomalyTracker, evaluateRules } from './anomaly.js';
 import { energySummary } from './energy.js';
+import { calibrateK, EVAP_K_DEFAULT, latentHeat } from './evaporation.js';
 import { evaluateExperiment, recentTemperature } from './experiment.js';
 import { specificHeat, WATER_C } from './heat.js';
 import { levelSummary } from './level.js';
@@ -35,7 +36,8 @@ export class DashboardService {
     this.lastAck = null;
     this.wifi = null; // danh sách Wi-Fi thiết bị đã biết (binh_nuoc/wifi)
     // Khối lượng nước nhập tay (g), lưu cạnh file số liệu để còn sau khi khởi động lại.
-    this.water = { manualG: null };
+    // manualG: khối lượng trước khi đun; endG: cân lại sau khi đun; evapK: hệ số bay hơi (tự chỉnh sau mỗi lần cân).
+    this.water = { manualG: null, endG: null, evapK: EVAP_K_DEFAULT, evapCalibrated: false };
     this.experiment = null; // thí nghiệm cân bằng nhiệt / nước đá đang làm hoặc vừa xong (lib/experiment.js)
     this.settingsFile = store?.file ? path.join(path.dirname(store.file), 'settings.json') : null;
     this.loadSettings();
@@ -46,6 +48,8 @@ export class DashboardService {
     try {
       const saved = JSON.parse(fs.readFileSync(this.settingsFile, 'utf8'));
       if (isNum(saved.waterG)) this.water.manualG = saved.waterG;
+      if (isNum(saved.evapK) && saved.evapK > 0) this.water.evapK = saved.evapK;
+      this.water.evapCalibrated = Boolean(saved.evapCalibrated);
       if (saved.experiment && isNum(saved.experiment.startTs) && isNum(saved.experiment.t1)) this.experiment = saved.experiment;
     } catch {
       // Chưa có file hoặc file hỏng: dùng HC-SR04.
@@ -55,7 +59,9 @@ export class DashboardService {
   saveSettings() {
     if (!this.settingsFile) return;
     try {
-      fs.writeFileSync(this.settingsFile, JSON.stringify({ waterG: this.water.manualG, experiment: this.experiment }));
+      fs.writeFileSync(this.settingsFile, JSON.stringify({
+        waterG: this.water.manualG, evapK: this.water.evapK, evapCalibrated: this.water.evapCalibrated, experiment: this.experiment,
+      }));
     } catch (err) {
       this.logger.warn?.(`[settings] Không lưu được cài đặt: ${err.message}`);
     }
@@ -114,7 +120,34 @@ export class DashboardService {
 
   waterInfo() {
     const v = this.store.latest()?.v;
-    return { manualG: this.water.manualG, sensorMl: isNum(v) ? round(v, 0) : null };
+    return {
+      manualG: this.water.manualG,
+      sensorMl: isNum(v) ? round(v, 0) : null,
+      endG: this.water.endG,
+      evapCalibrated: this.water.evapCalibrated,
+    };
+  }
+
+  // Khối lượng nước cân lại sau khi đun (g). Lượng hao hụt = trước − sau là nước bay hơi thật:
+  // dùng ngay cho c đo của lần đo này, và chỉnh hệ số bay hơi K cho các lần đo sau.
+  // Trả null khi chưa có khối lượng trước khi đun hoặc số sau lớn hơn số trước.
+  setEndMass(g) {
+    if (g === null) {
+      this.water.endG = null;
+      return this.waterInfo();
+    }
+    const m0 = this.water.manualG;
+    if (!isNum(m0) || g > m0) return null;
+    const est = this.store.latest()?.ev;
+    const k = calibrateK(this.water.evapK, est, m0 - g);
+    if (k !== this.water.evapK) {
+      this.water.evapK = k;
+      this.water.evapCalibrated = true;
+    }
+    this.water.endG = g;
+    this.saveSettings();
+    this.logger.info?.(`[water] Sau khi đun: ${g} g (hao hụt ${m0 - g} g, ước tính ${isNum(est) ? round(est, 1) : '--'} g), K = ${k.toExponential(3)}`);
+    return this.waterInfo();
   }
 
   // Khối lượng nước dùng để tính (g): số nhập tay nếu có, không thì thể tích HC-SR04 (1 ml ≈ 1 g).
@@ -136,7 +169,9 @@ export class DashboardService {
   // Bản tin binh_nuoc/data đã được làm sạch (xem lib/mqtt.js).
   ingestMqtt(data) {
     const now = this.now();
-    this.run = nextRun(this.run, data, now);
+    const prevStart = this.run?.startTs;
+    this.run = nextRun(this.run, data, now, { areaCm2: this.vessel.areaCm2, k: this.water.evapK });
+    if (prevStart !== undefined && this.run.startTs !== prevStart) this.water.endG = null; // lần đo mới: bỏ số cân của lần trước
     const stored = this.ingest(mqttToSample(data, this.vessel, this.run, now, this.water.manualG));
     this.mqtt.deviceOnline = true;
     if (data.ack) this.lastAck = { ...data.ack, ts: now };
@@ -301,7 +336,7 @@ export class DashboardService {
     return {
       regression: forecastTemperature(window15, { now: this.mode === 'live' ? now : samples.at(-1)?.ts ?? now }),
       anomalies: this.tracker.snapshot(now),
-      energy: energySummary(samples, { now, massG: this.water.manualG }),
+      energy: energySummary(samples, { now, massG: this.water.manualG, endG: this.water.endG }),
       level: this.deviceOnline() ? levelSummary(this.store, now) : levelSummary({ range: () => [] }, now),
     };
   }
@@ -365,7 +400,23 @@ export class DashboardService {
     const onSec = isNum(pick.onSec) ? Math.min(pick.onSec, pick.sec) : pick.sec;
     const qUIt = isNum(avgU) && isNum(avgI) ? avgU * avgI * onSec : null;
     const dT = isNum(pick.t) && isNum(pick.t0) ? round(pick.t - pick.t0, 2) : null;
-    const mass = this.massFor(pick);
+    // Nước bay hơi tới mốc này: số ước tính; đã cân lại sau khi đun thì co giãn theo lượng hao hụt thật.
+    let ev = isNum(pick.ev) ? pick.ev : 0;
+    let qv = isNum(pick.qv) ? pick.qv : 0;
+    const { manualG, endG } = this.water;
+    if (isNum(manualG) && isNum(endG) && endG <= manualG && last.sec > 0) {
+      const real = manualG - endG;
+      if (isNum(last.ev) && last.ev > 0.05) {
+        const ratio = real / last.ev;
+        ev *= ratio;
+        qv *= ratio;
+      } else {
+        ev = (real * pick.sec) / last.sec;
+        qv = (ev / 1000) * latentHeat(isNum(pick.t) && isNum(pick.t0) ? (pick.t + pick.t0) / 2 : 40);
+      }
+    }
+    const m0 = this.massFor(pick);
+    const mass = !isNum(m0) ? null : isNum(this.water.manualG) ? m0 - ev / 2 : m0 + ev / 2;
 
     return {
       run,
@@ -383,8 +434,10 @@ export class DashboardService {
         qe: pick.qe ?? null,
         qw: isNum(mass) && isNum(dT) ? round((mass / 1000) * WATER_C * dT, 1) : pick.qw ?? null,
         massG: isNum(mass) ? round(mass, 0) : null,
-        cw: specificHeat(pick.qe, mass, dT),
-        cwUIt: specificHeat(qUIt, mass, dT),
+        cw: specificHeat(isNum(pick.qe) ? pick.qe - qv : null, mass, dT),
+        cwUIt: specificHeat(isNum(qUIt) ? qUIt - qv : null, mass, dT),
+        evapG: round(ev, 1),
+        qEvapJ: round(qv, 1),
         avgU: round(avgU, 3),
         avgI: round(avgI, 4),
         avgP: round(avg('p'), 3),

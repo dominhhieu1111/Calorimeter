@@ -4,7 +4,7 @@ import { fmt, fmtDuration, isNum } from '../format';
 import type { Dashboard, Num, RunPoint, RunPointData } from '../types';
 import { Icon } from './Icon';
 import { Card } from './layout';
-import { WaterForm } from './water';
+import { EndMassForm, WaterForm } from './water';
 
 const C_REF = 4180; // J/(kg·K), nhiệt dung riêng chuẩn của nước
 const cErr = (c: Num) => (isNum(c) ? ((c - C_REF) / C_REF) * 100 : null);
@@ -110,6 +110,7 @@ export function RunCard({ data }: { data: Dashboard }) {
     <Card id="khung-thoi-gian" title="Khung thời gian chạy" icon="target" className="span-12 run-card"
       actions={heaterLabel && <span className={`tag ${run?.heater ? 'tag--warning' : ''}`}>{heaterLabel}</span>}>
       <WaterForm data={data} className="water-row" />
+      <EndMassForm data={data} className="water-row" />
 
       {!run ? (
         <div className="empty"><Icon name="info" /> {error ?? 'Chưa có lần đo nào. Bật PTC để bắt đầu.'}</div>

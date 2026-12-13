@@ -4,10 +4,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
 import { answerChat, currentModel } from './lib/chat.js';
-import { ApiError, badRequest, sendError, unauthorized } from './lib/errors.js';
+import { ApiError, badRequest, sendError, unauthorized, unprocessable } from './lib/errors.js';
 import { BridgeError, validateControl } from './lib/mqtt.js';
 import { rateLimit } from './lib/ratelimit.js';
-import { parseIntParam, validateChat, validateExperiment, validateIngest, validateWater } from './lib/validate.js';
+import { parseIntParam, validateChat, validateEndMass, validateExperiment, validateIngest, validateWater } from './lib/validate.js';
 
 const VERSION = '1.0.0';
 
@@ -215,6 +215,19 @@ export function createApp({ service, env = process.env, logger = console, distDi
       checkPin(req);
       const { g } = validateWater(req.body);
       res.json({ ok: true, water: service.setWaterMass(g) });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // Khối lượng nước cân lại sau khi đun: tính lượng bay hơi thật, chỉnh hệ số bay hơi.
+  api.post('/water/end', waterLimiter, express.json({ limit: '1kb' }), (req, res, next) => {
+    try {
+      checkPin(req);
+      const { g } = validateEndMass(req.body);
+      const water = service.setEndMass(g);
+      if (!water) throw unprocessable('invalid_end_mass', 'Cần nhập khối lượng nước trước khi đun, và số sau khi đun không được lớn hơn số trước.');
+      res.json({ ok: true, water });
     } catch (err) {
       next(err);
     }

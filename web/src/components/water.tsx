@@ -1,6 +1,6 @@
 // Ô nhập khối lượng nước (g), dùng ở thẻ Điều khiển PTC và trang Thí nghiệm.
 import { useEffect, useId, useState, type FormEvent } from 'react';
-import { ApiError, setWaterMass } from '../api';
+import { ApiError, setEndMass, setWaterMass } from '../api';
 import { fmt, isNum } from '../format';
 import { readPin, savePin } from '../pin';
 import type { Dashboard } from '../types';
@@ -114,6 +114,84 @@ export function WaterForm({ data, className = '', onSaved }: { data: Dashboard; 
       )}
       <span className="water-note" role="status" aria-live="polite">
         {msg ?? (manual !== null ? `Đang dùng ${manual} g` : 'Bắt buộc nhập để bật PTC')}
+      </span>
+    </form>
+  );
+}
+
+// Cân lại nước sau khi đun: lượng hao hụt là nước bay hơi thật, dùng để tính c đo của lần này
+// và tự chỉnh hệ số bay hơi cho các lần sau.
+export function EndMassForm({ data, className = '' }: { data: Dashboard; className?: string }) {
+  const id = useId();
+  const water = data.meta.water;
+  const start = water?.manualG ?? null;
+  const saved = water?.endG ?? null;
+  const [draft, setDraft] = useState(saved !== null ? String(saved) : '');
+  const [pinDraft, setPinDraft] = useState('');
+  const [needPin, setNeedPin] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setDraft(saved !== null ? String(saved) : '');
+    setMsg(null);
+  }, [saved]);
+
+  async function save(g: number | null) {
+    const pin = needPin && pinDraft.trim() ? pinDraft.trim() : readPin();
+    if (data.meta.control.requiresPin && !pin) {
+      setNeedPin(true);
+      setMsg('Nhập mã PIN rồi bấm Lưu.');
+      return;
+    }
+    setBusy(true);
+    try {
+      await setEndMass(g, pin);
+      if (pin) savePin(pin);
+      setNeedPin(false);
+      setPinDraft('');
+      setMsg(g === null ? 'Đã xoá.' : start !== null ? `Bay hơi ${fmt(start - g, 1)} g` : 'Đã lưu.');
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'invalid_control_pin') {
+        savePin(null);
+        setNeedPin(true);
+      }
+      setMsg(err instanceof ApiError ? err.message : 'Không lưu được.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const g = Number(draft.replace(',', '.'));
+    if (!draft.trim() || !Number.isFinite(g) || g < 10 || g > 5000) {
+      setMsg('Nhập khối lượng nước cân được sau khi đun (g).');
+      return;
+    }
+    if (start !== null && g > start) {
+      setMsg(`Phải nhỏ hơn hoặc bằng khối lượng trước khi đun (${start} g).`);
+      return;
+    }
+    save(Math.round(g * 10) / 10);
+  };
+
+  return (
+    <form className={`target-row water-form ${className}`} onSubmit={submit} noValidate>
+      <label htmlFor={id} title="Cân lại nước sau khi đun để tính lượng bay hơi thật"><Icon name="drop" size={16} /> Sau khi đun</label>
+      <input id={id} type="number" inputMode="decimal" min={10} max={5000} step="any" value={draft}
+        placeholder={start !== null ? String(start) : ''} disabled={start === null} onChange={(e) => setDraft(e.target.value)} />
+      <span>g</span>
+      {needPin && (
+        <input type="password" inputMode="numeric" autoComplete="off" aria-label="Mã PIN" placeholder="PIN"
+          value={pinDraft} onChange={(e) => setPinDraft(e.target.value)} autoFocus />
+      )}
+      <button type="submit" className="btn btn--small" disabled={busy || start === null}>Lưu</button>
+      {saved !== null && (
+        <button type="button" className="btn btn--small btn--ghost" disabled={busy} onClick={() => save(null)}>Xoá</button>
+      )}
+      <span className="water-note" role="status" aria-live="polite">
+        {msg ?? (start === null ? 'Nhập khối lượng trước khi đun trước' : saved !== null ? `Bay hơi ${fmt(start - saved, 1)} g (đã cân)` : 'Không bắt buộc: cân lại để biết lượng bay hơi thật')}
       </span>
     </form>
   );

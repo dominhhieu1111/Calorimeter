@@ -68,6 +68,18 @@ export function validateWater(body) {
   return { g: Math.round(g) };
 }
 
+// Khối lượng nước cân lại sau khi đun (g) hoặc null để xoá.
+export function validateEndMass(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body) || !('g' in body)) {
+    throw badRequest('invalid_body', 'Body phải có trường "g" (gam) hoặc null.');
+  }
+  const g = body.g;
+  if (g === null) return { g: null };
+  if (typeof g !== 'number' || !Number.isFinite(g)) throw unprocessable('invalid_field', 'Khối lượng phải là số.');
+  if (g < 10 || g > 5000) throw unprocessable('out_of_range', 'Khối lượng phải từ 10 đến 5000 g.');
+  return { g: Math.round(g * 10) / 10 };
+}
+
 const EXPERIMENT_LIMITS = { m1: [50, 5000], m2: [5, 5000], t2: [-30, 100], c2: [100, 5000] };
 
 // Lệnh cho thí nghiệm cân bằng nhiệt / nước đá: start (kèm số liệu nhập tay), finish, clear.
