@@ -2,10 +2,10 @@
 
 Tải file `.apk` ở mục **Assets** bên dưới. Cần Android 7.0 trở lên và có Internet.
 
-**Có gì mới (v1.6.0)**
-- Trang đang mở là bản cũ thì hiện dòng "Đã có bản web mới" kèm nút Tải lại (tránh bấm nút cũ bị máy chủ từ chối).
-- Thông báo lỗi lệnh rõ hơn: lệnh bị từ chối vì trang cũ thì nhắc tải lại trang.
-- Mực nước hiện bằng chiều cao (cm), khối lượng nước chỉ lấy số cân nhập tay.
+**Có gì mới (v1.7.0)**
+- Hiện lại thể tích nước (ml) kèm chiều cao cột nước (cm) ở trang Tổng quan, mô hình 3D và trang Mực nước.
+- Có lại ô "Đang có … ml" cạnh nút Bình rỗng để hiệu chuẩn mực nước theo lượng nước đã đong.
+- Khối lượng dùng tính nhiệt lượng vẫn là số cân nhập tay ở ô Khối lượng nước.
 
 **Cài đặt**
 1. Mở file `.apk` trên điện thoại.

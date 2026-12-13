@@ -65,7 +65,7 @@ GND chung bắt buộc: V− nguồn tổ ong = GND ESP32 (thiếu thì INA219 b
 - **`binh_nuoc/wifi`** (retain, khi vào broker, sau mỗi lần quét, mỗi 60 s): tên các mạng đã lưu/nạp sẵn + sóng +
   mạng đang dùng. **Không bao giờ gửi mật khẩu.**
 - **Lệnh** `binh_nuoc/control` (JSON, có `id`, `ts`; lệch > 30 s thì bỏ): `on`, `off`, `set_target` (mốc tự ngắt 30–80 °C, lưu flash, null
-  = bỏ; ngắt sớm theo quán tính nhiệt tự học để không vượt mốc, tắt hẳn chứ không giữ nhiệt), `cal_empty`, `cal_full`, `cal_height` (`value` = chiều cao cột nước đo bằng thước, 0,5–60 cm: cảm biến → đáy = d + chiều cao; web dùng lệnh này, ô "Mực nước thật … cm"), `cal_volume` (chỉ firmware, theo ml, web không dùng), `wifi_scan`, `wifi_connect` (`value` = tên mạng đã lưu; chờ 1,5 s rồi chuyển, không
+  = bỏ; ngắt sớm theo quán tính nhiệt tự học để không vượt mốc, tắt hẳn chứ không giữ nhiệt), `cal_empty`, `cal_full`, `cal_height` (`value` = chiều cao cột nước đo bằng thước, 0,5–60 cm: cảm biến → đáy = d + chiều cao; web không dùng), `cal_volume` (`value` = số ml đang có, 50–1500; web: ô "Đang có … ml" cạnh nút Bình rỗng), `wifi_scan`, `wifi_connect` (`value` = tên mạng đã lưu; chờ 1,5 s rồi chuyển, không
   vào được thì quay về mạng mạnh nhất). Thiết bị trả `ack` trong bản tin data kế tiếp.
 - **An toàn:** nước ≥ 85 °C tắt PTC, chỉ bật lại khi < 80 °C; mất DS18B20 thì khoá PTC; mất MQTT > 60 s thì tắt;
   relay tắt mà còn dòng > 0,1 A → `relay_stuck`, bật mà < 50 mA → `no_current`; khởi động PTC luôn tắt.
@@ -105,7 +105,7 @@ Cần `secrets.h` thật mới biên dịch được (thiếu thì `#error "Chua
   **c đo = (Q tỏa − Q bay hơi) / (m_tb·ΔT)**, m_tb = m đầu − Δm/2. Nhập khối lượng cân lại sau khi đun (`POST /api/water/end`,
   ô "Sau khi đun" ở trang Thí nghiệm) thì dùng Δm thật và tự chỉnh K (lưu `data/settings.json`). K mặc định là ước lượng.
 - `lib/service.js`: kho mẫu 24 h, chỉ trả số liệu tức thời khi ESP32 online (mô phỏng chỉ khi `SIMULATE=on`), **khối lượng nước nhập tay** (`setWaterMass`, lưu
-  `data/settings.json`; **khối lượng chỉ lấy số cân nhập tay, HC-SR04 chỉ đo chiều cao mực nước**, web hiện mực nước bằng cm; **bắt buộc có mới bật được PTC**, xem `missingInputs`), `runPoint` (số liệu tại mốc t), `device().wifi`.
+  `data/settings.json`; **khối lượng chỉ lấy số cân nhập tay**; HC-SR04 đo mực nước, web hiện thể tích (ml) + chiều cao (cm) chỉ để xem; **bắt buộc có mới bật được PTC**, xem `missingInputs`), `runPoint` (số liệu tại mốc t), `device().wifi`.
 - `lib/energy.js` (Q, c đo, khối lượng đang dùng), `anomaly.js` (luật cảnh báo, có `heat_loss` khi c đo > 2 × 4180),
   `regression.js` (dự đoán: hồi quy tuyến tính 15 phút), `chat.js` (Groq: Llama 3.3, dự phòng GPT-OSS; lỗi thì trợ lý
   nội bộ), `validate.js`.

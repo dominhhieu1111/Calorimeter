@@ -1,5 +1,4 @@
-// Mực nước đo bằng HC-SR04: khoảng cách tới mặt nước, chiều cao cột nước và mức tăng/giảm (chỉ chiều cao;
-// khối lượng nước cân riêng rồi nhập tay).
+// Mực nước đo bằng HC-SR04: khoảng cách tới mặt nước, chiều cao, thể tích và mức tăng/giảm.
 import { useEffect, useRef, useState } from 'react';
 import { clamp, fmt, fmtSigned, isNum } from '../format';
 import type { Dashboard, LevelChange } from '../types';
@@ -23,15 +22,15 @@ function ChangeTile({ c }: { c: LevelChange }) {
         <span aria-hidden="true">{dir === 'up' ? '▲' : dir === 'down' ? '▼' : '■'} </span>
         {isNum(c.mm) ? `${fmtSigned(c.mm, 1)} mm` : '--'}
       </dd>
-      {!isNum(c.mm) && <dd className="level-change__ml mono">chưa đủ dữ liệu</dd>}
+      <dd className="level-change__ml mono">{isNum(c.ml) ? `${fmtSigned(c.ml, 0)} ml` : 'chưa đủ dữ liệu'}</dd>
     </div>
   );
 }
 
-const FLOW_MIN_CM_S = 0.05; // nhỏ hơn coi là nhiễu HC-SR04
+const FLOW_MIN_ML_S = 3; // nhỏ hơn coi là nhiễu HC-SR04
 const FLOW_HOLD_MS = 4000;
 
-// Tốc độ mực nước dâng/rút (cm/s) từ các mẫu live liên tiếp, giữ hiển thị thêm vài giây sau lần đổi cuối.
+// Tốc độ đổ/rút nước (ml/s) từ các mẫu live liên tiếp, giữ hiển thị thêm vài giây sau lần đổi cuối.
 function useFlow(ts: number | undefined, v: number | null) {
   const prev = useRef<{ ts: number; v: number } | null>(null);
   const [flow, setFlow] = useState<{ mlPerS: number; until: number } | null>(null);
@@ -41,7 +40,7 @@ function useFlow(ts: number | undefined, v: number | null) {
     prev.current = { ts, v };
     if (!p || ts <= p.ts) return;
     const rate = ((v - p.v) / (ts - p.ts)) * 1000;
-    if (Math.abs(rate) >= FLOW_MIN_CM_S && ts - p.ts <= 10000) setFlow({ mlPerS: rate, until: Date.now() + FLOW_HOLD_MS });
+    if (Math.abs(rate) >= FLOW_MIN_ML_S && ts - p.ts <= 10000) setFlow({ mlPerS: rate, until: Date.now() + FLOW_HOLD_MS });
   }, [ts, v]);
   useEffect(() => {
     if (!flow) return;
@@ -61,7 +60,7 @@ export function LevelCard({ data }: { data: Dashboard }) {
   const fullCm = vessel.capMl / vessel.areaCm2;
   const fill = isNum(lv?.h) ? clamp((lv.h / fullCm) * 100, 0, 100) : 0;
   const trend = lv?.trend ? TREND[lv.trend] : null;
-  const flow = useFlow(fresh ? live.ts : undefined, fresh ? live.h : null);
+  const flow = useFlow(fresh ? live.ts : undefined, fresh ? live.v : null);
   const points = data.series.points.map((p) => ({ ts: p.ts, value: isNum(p.h) ? p.h : null }));
 
   return (
@@ -69,7 +68,7 @@ export function LevelCard({ data }: { data: Dashboard }) {
       actions={
         isNum(flow) ? (
           <span className={`flow-badge ${flow > 0 ? 'flow-badge--in' : 'flow-badge--out'}`} role="status">
-            <span aria-hidden="true">{flow > 0 ? '▲' : '▼'}</span> {flow > 0 ? 'Nước đang dâng' : 'Nước đang rút'} {fmtSigned(flow, 1)} cm/s
+            <span aria-hidden="true">{flow > 0 ? '▲' : '▼'}</span> {flow > 0 ? 'Nước đang dâng' : 'Nước đang rút'} {fmtSigned(flow, 0)} ml/s
           </span>
         ) : trend && <span className={`delta delta--${trend.cls}`}><span aria-hidden="true">{trend.arrow}</span> {trend.text} <span className="delta__hint">/15 phút</span></span>
       }>
@@ -79,7 +78,7 @@ export function LevelCard({ data }: { data: Dashboard }) {
         </div>
       ) : (
         <div className="level-grid">
-          <div className={`level-tank ${isNum(flow) && flow > 0 ? 'is-filling' : ''}`} role="img" aria-label={`Mực nước cao ${fmt(lv.h, 1)} xăng-ti-mét`}>
+          <div className={`level-tank ${isNum(flow) && flow > 0 ? 'is-filling' : ''}`} role="img" aria-label={`Mực nước ${fmt(lv.pct, 0)} phần trăm bình`}>
             <div className="level-tank__sensor" aria-hidden="true" />
             <div className="level-tank__gap"><span className="mono">d {fmt(lv.d, 1)} cm</span></div>
             <div className="level-tank__water" style={{ height: `${fill}%` }}>
@@ -94,6 +93,8 @@ export function LevelCard({ data }: { data: Dashboard }) {
             <dl className="level-stats">
               <div><dt>Cảm biến → mặt nước</dt><dd className="mono">{fmt(lv.d, 1)}<small> cm</small></dd></div>
               <div><dt>Chiều cao cột nước</dt><dd className="mono">{fmt(lv.h, 1)}<small> cm</small></dd></div>
+              <div><dt>Thể tích</dt><dd className="mono">{isNum(lv.v) ? fmt(lv.v, 0) : '--'}<small> ml</small></dd></div>
+              <div><dt>Mức đầy</dt><dd className="mono">{fmt(lv.pct, 0)}<small> % / 1,5 L</small></dd></div>
             </dl>
             <dl className="level-changes" aria-label="Mức nước tăng/giảm">
               {lv.changes.map((c) => <ChangeTile key={c.minutes} c={c} />)}
