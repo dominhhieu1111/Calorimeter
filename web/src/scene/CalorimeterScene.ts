@@ -334,7 +334,7 @@ export class CalorimeterScene {
     this.build(s);
     const { top } = this.geometry;
     // Không có số đo mực nước (HC-SR04 mất sóng / ESP32 mất kết nối): không vẽ nước cũ, khớp với ô "-- ml".
-    this.target.h = s.heightCm !== null && s.sensorOk ? THREE.MathUtils.clamp(s.heightCm, 0, top - 0.2) : 0;
+    this.target.h = s.heightCm !== null ? THREE.MathUtils.clamp(s.heightCm, 0, top - 0.2) : 0;
     if (s.tempC !== null) this.target.temp = s.tempC;
     this.target.heat = s.powerW !== null ? THREE.MathUtils.clamp(s.powerW / 60, 0, 1) : 0;
   }

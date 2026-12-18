@@ -111,6 +111,7 @@ struct TftData {
   const char *cloudLabel = "MQTT";  // (không còn vẽ chữ; giữ để sketch cũ biên dịch được)
   int rssi = 0;
   bool inaOk = false, dsOk = false, usOk = false;
+  bool hasLevel = true;           // false: không lắp cảm biến mực nước, ô bình nước hiện mốc tự ngắt
   const char *error = "";         // lỗi nặng nhất, "" nếu không có
   const char *ipText = "";        // IP trong mạng LAN
   const char *apText = "";        // IP khi ESP32 tự phát WiFi
@@ -289,7 +290,27 @@ static void drawTempCard(const TftData &d) {
   push(cvTemp, B_TEMP);
 }
 
+// Không có cảm biến mực nước: ô bên phải hiện mốc tự ngắt PTC.
+static void drawTargetCard(const TftData &d) {
+  GFXcanvas16 &g = *cvTank;
+  card(g, B_TANK.w, B_TANK.h);
+  text(g, 10, 20, "TU NGAT", nullptr, C_MUTED);
+  char buf[12];
+  const bool ok = !isnan(d.targetC);
+  if (ok) snprintf(buf, sizeof(buf), "%.0f", d.targetC); else snprintf(buf, sizeof(buf), "--");
+  text(g, 10, 70, buf, &FreeSansBold24pt7b, ok ? C_TEXT : C_MUTED);
+  const int16_t ux = 10 + textW(g, buf) + 4;
+  degree(g, ux + 3, 40, 3, C_ORANGE);
+  text(g, ux + 9, 52, "C", &FreeSansBold9pt7b, C_ORANGE);
+  text(g, 10, 88, ok ? "Dat tren web" : "Chua dat", nullptr, C_MUTED);
+  push(cvTank, B_TANK);
+}
+
 static void drawTankCard(const TftData &d) {
+  if (!d.hasLevel) {
+    drawTargetCard(d);
+    return;
+  }
   GFXcanvas16 &g = *cvTank;
   card(g, B_TANK.w, B_TANK.h);
   // bình đứng bên trái, nước xanh dâng theo %
@@ -500,6 +521,34 @@ static void tftUiRecover() {
   delay(5);  // sau SLPOUT chờ 5 ms mới gửi lệnh kế (datasheet ILI9341)
   tft.sendCommand(ILI9341_DISPON);
   tft.setRotation(TFT_ROTATION);  // ghi lại MADCTL đúng chiều màn
+}
+
+// Tô màu nền các khe giữa các khối của bảng số liệu (tftUiDraw chỉ vẽ trong các khối). Màn vừa tự reset
+// rồi được làm tươi thì các khe còn trắng/nhiễu; gọi sau tftUiRecover khi đang hiện bảng số liệu.
+// Khe vốn đã là màu nền nên tô lại không thấy gì, không chớp.
+static void tftUiFillGaps() {
+  using namespace tftui;
+  if (!ready) return;
+  const uint16_t c = C_BG;
+  tft.fillRect(0, 28, W, 4, c);       // tiêu đề | thẻ lớn
+  tft.fillRect(0, 32, 8, 208, c);     // lề trái
+  tft.fillRect(312, 32, 8, 208, c);   // lề phải
+  tft.fillRect(204, 32, 6, 104, c);   // giữa thẻ nhiệt độ và thẻ bên phải
+  tft.fillRect(8, 136, 304, 4, c);    // thẻ lớn | ô U I P
+  tft.fillRect(106, 140, 5, 52, c);   // U | I
+  tft.fillRect(209, 140, 5, 52, c);   // I | P
+  tft.fillRect(8, 192, 304, 4, c);    // ô U I P | dải trạng thái
+  tft.fillRect(8, 236, 304, 4, c);    // dưới dải trạng thái
+}
+
+// Khởi tạo lại CỨNG (xung RESET + toàn bộ lệnh khởi tạo + xoá màn). Chỉ dùng vài giây đầu sau khi cấp nguồn:
+// nguồn tổ ong lên chậm, màn có thể chưa đủ áp lúc ESP32 khởi tạo nên ILI9341 bỏ lỡ lệnh và trắng xoá.
+static void tftUiReinit() {
+  using namespace tftui;
+  if (!ready) return;
+  tft.begin(TFT_SPI_HZ);
+  tft.setRotation(TFT_ROTATION);
+  tft.fillScreen(C_BG);
 }
 
 // Màn chờ lúc khởi động: logo bình rót nước + 2 dòng chữ + thanh tiến trình (0..1).

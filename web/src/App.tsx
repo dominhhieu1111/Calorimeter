@@ -3,7 +3,6 @@ import { ChatOrb, ChatPanel } from './components/assistant';
 import { CommandPalette, type Command } from './components/CommandPalette';
 import { ControlCard, StatusCard } from './components/control';
 import { ExperimentCard } from './components/experiment';
-import { LevelCard } from './components/level';
 import { RunCard } from './components/run';
 import { WifiCard } from './components/wifi';
 import { Icon } from './components/Icon';
@@ -28,16 +27,18 @@ function SceneCard({ data, autoRotate, onToggleRotate, resetKey, onReset, active
 }) {
   const live = data.live;
   const vessel = data.device.vessel;
+  // Không còn HC-SR04: mực nước trong mô hình suy ra từ khối lượng cân nhập tay (1 g ≈ 1 ml, h = V/S).
+  const massG = data.meta.water?.manualG ?? null;
   const state = useMemo<SceneState>(() => ({
-    heightCm: live?.h ?? null,
-    distanceCm: live?.d ?? null,
+    heightCm: isNum(massG) && vessel.areaCm2 > 0 ? massG / vessel.areaCm2 : null,
+    distanceCm: null,
     tempC: live?.t ?? null,
     powerW: live?.p ?? null,
-    sensorOk: isNum(live?.d),
+    sensorOk: false,
     capMl: vessel.capMl,
     areaCm2: vessel.areaCm2,
     dEmptyCm: vessel.dEmptyCm,
-  }), [live?.h, live?.d, live?.t, live?.p, vessel.capMl, vessel.areaCm2, vessel.dEmptyCm]);
+  }), [massG, live?.t, live?.p, vessel.capMl, vessel.areaCm2, vessel.dEmptyCm]);
 
   return (
     <Card id="mo-hinh" title="Mô hình 3D bình nhiệt lượng kế" icon="cube" className="span-8 scene-card" dark
@@ -60,7 +61,7 @@ function SceneCard({ data, autoRotate, onToggleRotate, resetKey, onReset, active
         <dl className="scene-readout">
           <div><dt>Nhiệt độ</dt><dd className="mono">{fmt(live?.t, 1)} °C</dd></div>
           <div><dt>Công suất</dt><dd className="mono">{fmt(live?.p, 1)} W</dd></div>
-          <div><dt>Nước</dt><dd className="mono">{isNum(live?.v) ? fmt(live!.v, 0) : '--'} ml</dd></div>
+          <div><dt>Nước</dt><dd className="mono">{isNum(massG) ? fmt(massG, 0) : '--'} g</dd></div>
         </dl>
         <p className="scene-hint">Kéo để xoay · cuộn để phóng to</p>
       </div>
@@ -205,8 +206,6 @@ export default function App() {
             <EnergyCard energy={d.insights.energy} />
           </>
         );
-      case 'muc-nuoc':
-        return <LevelCard data={d} />;
       case 'phan-tich':
         return (
           <>

@@ -1,4 +1,4 @@
-# Bình nhiệt lượng kế thông minh (AIoT) — ghi chú cho Claude
+﻿# Bình nhiệt lượng kế thông minh (AIoT) — ghi chú cho Claude
 
 Dự án KHKT (lĩnh vực Vật lí): bình đo nhiệt lượng tự đo U, I, P, nhiệt độ, lượng nước; tự tính nhiệt lượng
 và **nhiệt dung riêng của nước**; theo dõi, điều khiển qua web/app; có trợ lý AI. Giao diện, tài liệu, log
@@ -32,7 +32,7 @@ và **nhiệt dung riêng của nước**; theo dõi, điều khiển qua web/ap
 |---|---|---|
 | INA219 (shunt 0,1 Ω, I2C 0x40) | SDA GPIO17, SCL GPIO18 | VCC 3V3; đo tối đa ±3,2 A; nối tiếp trên đường dây đốt |
 | DS18B20 | DQ **GPIO7** | Điện trở 4,7 kΩ kéo DQ lên 3V3 |
-| HC-SR04 (loại chạy 3,3 V) | TRIG GPIO13, ECHO **GPIO12** | VCC **3V3** (ray của ESP32, không cấp 5 V), ECHO nối thẳng, không cần điện trở |
+| HC-SR04 (**đã tháo**, `USE_LEVEL_SENSOR 0`) | TRIG GPIO13, ECHO **GPIO12** | Lắp lại thì đặt `USE_LEVEL_SENSOR 1`; VCC **3V3**, ECHO nối thẳng |
 | Relay 1 kênh | IN **GPIO5** | Kích mức thấp, open-drain (`HEATER_ACTIVE_HIGH 0`, jumper **L**); DC+ 5 V từ **LM2596S số 2 riêng** |
 | Màn TFT ILI9341 2,4″ (SPI) | SCK 47, MOSI 39, CS 42, DC 40, RESET 41 | VCC, LED → **AMS1117 số 1** riêng (từ ray 5 V); SDO để trống; **không dùng cảm ứng** (`TFT_TOUCH 0`, 5 chân T_* để trống) |
 | Nút BOOT | GPIO0 | Giữ 3 s: mở Wi-Fi cài đặt `BinhNuoc-XXXX`, trang 192.168.4.1 |
@@ -76,7 +76,10 @@ GND chung bắt buộc: V− nguồn tổ ong = GND ESP32 (thiếu thì INA219 b
 - **Màn:** không màn chào; vẽ từng khối vào bộ đệm rồi đẩy ra (chống nháy); chờ 300 ms trước khi khởi tạo màn và
   làm tươi cấu hình màn (gửi lại lệnh khởi tạo, không reset, không xoá nên không chớp) ở 0,4 s / 1,5 s / 3 s sau mỗi lần relay đổi trạng thái. Báo lỗi "Mat DS18B20
   (GPIO7)", ô "c do … J/kgK" (chỉ firmware độc lập tính được trên máy).
-- **HC-SR04:** trung vị các lần đo hợp lệ trong 1,5 s gần nhất (tối đa 9, cần ≥ 4 mẫu, hoặc ít hơn nhưng lệch số cũ ≤ 3 cm),
+  Cắm nguồn mà màn trắng (màn lên áp chậm hơn ESP32): khởi tạo lại **cứng** ở 1,5 s và 4 s sau khi khởi động, sau đó
+  cứ 5 s làm tươi mềm + tô lại các khe nền (`tftUiFillGaps`), nên màn trắng giữa chừng cũng tự hiện lại. Không có
+  HC-SR04 thì ô bên phải hiện mốc tự ngắt (`TftData.hasLevel = false`).
+- **HC-SR04** (mặc định tắt, `USE_LEVEL_SENSOR 0`: không đo, không báo mất sóng, lệnh cal_* trả `no_level`): trung vị các lần đo hợp lệ trong 1,5 s gần nhất (tối đa 9, cần ≥ 4 mẫu, hoặc ít hơn nhưng lệch số cũ ≤ 3 cm),
   bù tốc độ âm theo nhiệt độ nước, bỏ số < 2 cm hoặc > 150 cm, không lưu mốc "bình rỗng" < 8 cm; mất tiếng vọng
   < 5 s thì giữ số cũ. Không phát TRIG khi ECHO còn mức cao. Mỗi 10 s in `[HC-SR04] 10s: ping ok khong_len mat_vong
   ket_cao sai -> <chẩn đoán>` khi có lỗi.
@@ -105,7 +108,7 @@ Cần `secrets.h` thật mới biên dịch được (thiếu thì `#error "Chua
   **c đo = (Q tỏa − Q bay hơi) / (m_tb·ΔT)**, m_tb = m đầu − Δm/2. Nhập khối lượng cân lại sau khi đun (`POST /api/water/end`,
   ô "Sau khi đun" ở trang Thí nghiệm) thì dùng Δm thật và tự chỉnh K (lưu `data/settings.json`). K mặc định là ước lượng.
 - `lib/service.js`: kho mẫu 24 h, chỉ trả số liệu tức thời khi ESP32 online (mô phỏng chỉ khi `SIMULATE=on`), **khối lượng nước nhập tay** (`setWaterMass`, lưu
-  `data/settings.json`; **khối lượng chỉ lấy số cân nhập tay**; HC-SR04 đo mực nước, web hiện thể tích (ml) + chiều cao (cm) chỉ để xem; **bắt buộc có mới bật được PTC**, xem `missingInputs`), `runPoint` (số liệu tại mốc t), `device().wifi`.
+  `data/settings.json`; **khối lượng chỉ lấy số cân nhập tay**; web không còn mực nước/thể tích (đã tháo HC-SR04), mô hình 3D vẽ mực nước từ khối lượng nhập (h = m/S); **bắt buộc có mới bật được PTC**, xem `missingInputs`), `runPoint` (số liệu tại mốc t), `device().wifi`.
 - `lib/energy.js` (Q, c đo, khối lượng đang dùng), `anomaly.js` (luật cảnh báo, có `heat_loss` khi c đo > 2 × 4180),
   `regression.js` (dự đoán: hồi quy tuyến tính 15 phút), `chat.js` (Groq: Llama 3.3, dự phòng GPT-OSS; lỗi thì trợ lý
   nội bộ), `validate.js`.
@@ -114,16 +117,16 @@ Cần `secrets.h` thật mới biên dịch được (thiếu thì `#error "Chua
 
 ## Web/app (`web/src/`)
 
-4 trang (`layout.tsx`): **Tổng quan** (chỉ số, mô hình 3D, `ControlCard` bật/tắt PTC + mốc tự ngắt + hiệu chuẩn,
+3 trang (`layout.tsx`): **Tổng quan** (chỉ số, mô hình 3D, `ControlCard` bật/tắt PTC + mốc tự ngắt,
 `StatusCard`, `WifiCard` chọn mạng cho ESP32), **Thí nghiệm** (`run.tsx`: ô nhập khối lượng nước, khung thời gian,
-bảng mốc, CSV; biểu đồ; `EnergyCard` c đo), **Mực nước**, **Phân tích AI**. Trợ lý AI: `assistant.tsx` (hiện
+bảng mốc, CSV; biểu đồ; `EnergyCard` c đo), **Phân tích AI** (trang Mực nước và phần hiệu chuẩn đã bỏ cùng HC-SR04). Trợ lý AI: `assistant.tsx` (hiện
 markdown đậm/mã). Giao diện đã lược bớt chữ thừa — giữ gọn khi sửa. Service worker cache tĩnh, không cache `/api`.
 
 ## Lệnh
 
 ```
 npm ci            # cài
-npm test          # 49 test
+npm test          # 65 test
 npm run typecheck
 npm run build     # typecheck + vite build ra dist/
 npm start         # chạy server (SIMULATE=on để chạy dữ liệu giả)
@@ -145,7 +148,7 @@ nên chưa tính được c đo (chưa biết khối lượng nước).
 
 ## Việc còn dở / lỗi phần cứng đang gặp
 
-- Cảm biến mực nước: HC-SR04 loại chạy 3,3 V, ECHO nối thẳng GPIO12 (GPIO14 hỏng); chưa xác nhận chạy trong cả hệ thống.
+- Màn trắng khi cắm nguồn: firmware 1.3.0 tự khởi tạo lại; cần thử trên mạch thật.
 - Màn TFT chớp/tắt và INA219 mất I2C khi chạy nguồn tổ ong: nghi sụt nguồn 3,3 V/5 V, ray breadboard đứt giữa,
   thiếu GND chung → cấp 3,3 V riêng cho màn, thêm tụ, kiểm tra ESP32 có tự khởi động lại (log `[BOOT]` lặp).
 - Relay không kêu: kiểm tra DC+ 5 V, DC− GND, IN đúng GPIO5, jumper L.

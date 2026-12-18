@@ -1,8 +1,8 @@
 // ============================================================================
 //  BÌNH NHIỆT LƯỢNG KẾ THÔNG MINH — ESP32-S3 → MQTT (EMQX Serverless, TLS 8883)
 // ============================================================================
-//  Phần cứng : INA219 (I2C: SDA 17, SCL 18), DS18B20 (GPIO7), HC-SR04 (VCC 3V3, TRIG 13,
-//              ECHO 12 nối thẳng), PTC 12 V qua module relay (GPIO5), màn TFT ILI9341 2.4"/2.8"
+//  Phần cứng : INA219 (I2C: SDA 17, SCL 18), DS18B20 (GPIO7), PTC 12 V qua module relay (GPIO5),
+//              HC-SR04 đã tháo (USE_LEVEL_SENSOR 0; lắp lại: TRIG 13, ECHO 12), màn TFT ILI9341 2.4"/2.8"
 //              240x320 SPI (SCK 47, MOSI 39, CS 42, DC 40, RST 41) — sơ đồ trong tft_ui.h.
 //              Nguồn: LM2596 số 1 chỉnh 5,3 V ra ray 5 V nuôi hai AMS1117-3.3: số 1 cho màn TFT,
 //              số 2 cấp chân 3V3 của ESP32 (kèm INA219, DS18B20, HC-SR04); chân 5V của ESP32 để trống.
@@ -65,6 +65,9 @@
 #define PIN_I2C_SDA 17
 #define PIN_I2C_SCL 18
 #define PIN_DS18B20 7  // GPIO6 đã hỏng
+// Cảm biến mực nước HC-SR04: 0 = không dùng (đã tháo khỏi mạch; khối lượng nước cân rồi nhập trên web),
+// 1 = dùng lại (TRIG 13, ECHO 12). Tắt thì không đo mực nước, không báo "HC-SR04 mat song", lệnh cal_* bị từ chối.
+#define USE_LEVEL_SENSOR 0
 #define PIN_US_TRIG 13
 // HC-SR04 loại chạy được 3,3 V, cấp VCC 3V3: ECHO ra đúng 3,3 V nên nối thẳng GPIO12.
 // Cấp 5 V thì ECHO ra 5 V, có thể làm hỏng GPIO12 → CHỈ cấp 3V3.
@@ -90,7 +93,7 @@
 #define TOPIC_STATUS "binh_nuoc/status"
 #define TOPIC_WIFI "binh_nuoc/wifi"  // danh sách Wi-Fi đã biết (chỉ tên mạng, retain) cho mục Kết nối mạng
 #define WIFI_INFO_INTERVAL_MS 60000
-#define FW_VERSION "1.2.0"
+#define FW_VERSION "1.3.0"
 #define MQTT_KEEPALIVE_S 30
 #define MQTT_SOCKET_TIMEOUT_S 10
 #define MQTT_BUFFER_SIZE 1024  // JSON telemetry ~400 byte > mặc định 256 của PubSubClient
@@ -270,8 +273,17 @@ static uint16_t usStatPing = 0, usStatOk = 0, usStatNoRise = 0, usStatNoEcho = 0
 
 // --- Màn TFT ---
 static bool tftOk = false;
-static uint8_t tftScreen = 0;  // 0 bảng số liệu, 1 đang mở WiFi, 2 hướng dẫn cài WiFi
+static uint8_t tftScreen = 0;  // 0 bảng số liệu, 1 đang mở WiFi, 2 hướng dẫn cài WiFi, 0xFF: vẽ lại từ đầu
 static uint32_t lastDisplayMs = 0;
+// Cắm nguồn tổ ong: ray 5 V và AMS1117 của màn lên chậm (tụ lớn), có lúc ESP32 khởi tạo màn khi màn chưa đủ áp
+// → ILI9341 bỏ lỡ lệnh, trắng xoá, không hiện số. Khởi tạo lại cứng thêm vài lần trong mấy giây đầu (lúc này
+// chớp không sao), sau đó cứ TFT_REFRESH_MS làm tươi mềm (không reset, không xoá, không chớp) để màn tự hiện lại
+// nếu bị trắng giữa chừng (cắm nguồn màn sau ESP32, nhiễu).
+static const uint16_t TFT_BOOT_REINIT_AT_MS[] = {1500, 4000};  // tính từ lúc ESP32 khởi động
+#define TFT_BOOT_REINIT_STEPS (sizeof(TFT_BOOT_REINIT_AT_MS) / sizeof(TFT_BOOT_REINIT_AT_MS[0]))
+static uint8_t tftBootReinitStep = 0;
+#define TFT_REFRESH_MS 5000
+static uint32_t lastTftRefreshMs = 0;
 
 // --- PTC & điều khiển ---
 static bool heaterOn = false;       // trạng thái chân ra thực tế
@@ -728,7 +740,9 @@ void readSensors() {
   const uint32_t now = millis();
   serviceIna219(now);
   serviceDs18b20(now);
+#if USE_LEVEL_SENSOR
   serviceUltrasonic(now);
+#endif
 }
 
 // ============================================================================
@@ -795,6 +809,7 @@ void updateDisplay() {
   d.inaOk = inaOk;
   d.dsOk = !tempFault();
   d.usOk = isValidNumber(levelPct);
+  d.hasLevel = USE_LEVEL_SENSOR;
   const char *err = currentError();
   // Vừa khởi động lại vì sụt nguồn: báo trên màn (chỉ nhường chỗ cho lỗi an toàn/cảm biến chính).
   if (bootBrownout && millis() < BOOT_NOTE_SHOW_MS && (!err[0] || strcmp(err, "level_sensor") == 0)) {
@@ -1076,7 +1091,7 @@ static const char *currentError() {
   if (tempFault()) return "temp_sensor";
   if (!inaOk) return "ina219";
   if (relayFault[0]) return relayFault;
-  if (!isValidNumber(levelPct)) return "level_sensor";
+  if (USE_LEVEL_SENSOR && !isValidNumber(levelPct)) return "level_sensor";
   return "";
 }
 
@@ -1396,11 +1411,15 @@ void setup() {
        bootBrownout ? " (SUT NGUON 3.3V: kiem tra nguon to ong/LM2596, day 5V, tu 470-1000uF)" : "",
        wifiTxPower == WIFI_TX_POWER_LOW ? "11 dBm (giam do tung sut nguon)" : "19.5 dBm");
 
+  for (float &d : usRing) d = NAN;  // chưa có lần đo nào
+#if USE_LEVEL_SENSOR
   pinMode(PIN_US_TRIG, OUTPUT);
   digitalWrite(PIN_US_TRIG, LOW);
-  for (float &d : usRing) d = NAN;  // chưa có lần đo nào
   pinMode(PIN_US_ECHO, INPUT_PULLDOWN);  // dây hở thì đọc LOW chắc chắn, không bắt nhiễu thành xung giả
   attachInterrupt(digitalPinToInterrupt(PIN_US_ECHO), onEchoChange, CHANGE);
+#else
+  LOGI("BOOT", "Khong dung HC-SR04 (USE_LEVEL_SENSOR 0): khoi luong nuoc nhap tren web");
+#endif
 
   Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL, I2C_FREQ_HZ);
   Wire.setTimeOut(50);  // không treo bus I2C nếu module lỗi
@@ -1479,7 +1498,22 @@ void loop() {
     while (tftRecoverStep < TFT_RECOVER_STEPS && now - heaterChangedMs >= TFT_RECOVER_AT_MS[tftRecoverStep]) tftRecoverStep++;
     LOGI("TFT", "Lam tuoi man (khong reset) sau khi PTC %s (lan %u/%u)", heaterOn ? "BAT" : "TAT", tftRecoverStep, (unsigned)TFT_RECOVER_STEPS);
     tftUiRecover();
+    if (tftScreen == 0) tftUiFillGaps();
+    lastTftRefreshMs = now;
     lastDisplayMs = now - DISPLAY_INTERVAL_MS;  // vẽ lại ngay
+  }
+  if (tftOk && tftBootReinitStep < TFT_BOOT_REINIT_STEPS && now >= TFT_BOOT_REINIT_AT_MS[tftBootReinitStep]) {
+    while (tftBootReinitStep < TFT_BOOT_REINIT_STEPS && now >= TFT_BOOT_REINIT_AT_MS[tftBootReinitStep]) tftBootReinitStep++;
+    LOGI("TFT", "Khoi tao lai man sau khi cap nguon (lan %u/%u)", tftBootReinitStep, (unsigned)TFT_BOOT_REINIT_STEPS);
+    tftUiReinit();
+    tftScreen = 0xFF;  // màn đã xoá: vẽ lại màn đang hiện (bảng số liệu hoặc hướng dẫn Wi-Fi)
+    lastTftRefreshMs = now;
+    lastDisplayMs = now - DISPLAY_INTERVAL_MS;
+  } else if (tftOk && tftScreen == 0 && now - lastTftRefreshMs >= TFT_REFRESH_MS) {
+    lastTftRefreshMs = now;
+    tftUiRecover();
+    tftUiFillGaps();
+    lastDisplayMs = now - DISPLAY_INTERVAL_MS;  // đẩy lại toàn bộ các khối ngay
   }
   if (now - lastDisplayMs >= DISPLAY_INTERVAL_MS) {
     lastDisplayMs = now;
@@ -1500,7 +1534,7 @@ void loop() {
     LOGI("STAT", "U=%.2fV I=%.3fA P=%.2fW T=%.2fC d=%.1fcm muc=%.0f%% PTC=%s wifi=%d mqtt=%d heap=%u",
          voltageV, currentA, powerW, temperatureC, distanceCm, levelPct, heaterOn ? "BAT" : "TAT",
          (int)g_wifiUp.load(), (int)g_mqttUp.load(), (unsigned)ESP.getFreeHeap());
-    if (usStatOk < usStatPing) {
+    if (USE_LEVEL_SENSOR && usStatOk < usStatPing) {
       LOGI("HC-SR04", "10s: ping=%u ok=%u khong_len=%u mat_vong=%u ket_cao=%u sai=%u -> %s", usStatPing, usStatOk,
            usStatNoRise, usStatNoEcho, usStatStuck, usStatBad, usStatOk * 2 >= usStatPing ? "van do duoc (chap chon)" : usDiagnosis());
     }

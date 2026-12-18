@@ -63,7 +63,7 @@ export function ControlCard({ data, refresh }: { data: Dashboard; refresh: () =>
   const [pending, setPending] = useState<{ id: string; cmd: ControlCommand; since: number } | null>(null);
   const savedTarget = isNum(live?.target) ? live!.target! : null; // mốc tự ngắt đang lưu trên thiết bị
   const [targetDraft, setTargetDraft] = useState(savedTarget !== null ? String(savedTarget) : '');
-  const [calMl, setCalMl] = useState('');
+
   const queued = useRef<ControlCommand | null>(null);
 
   // Thiết bị báo mốc mới thì ô hiện theo; đang gõ dở thì không bị ghi đè vì mốc không đổi.
@@ -163,18 +163,6 @@ export function ControlCard({ data, refresh }: { data: Dashboard; refresh: () =>
     send({ cmd: 'set_target', value });
   }
 
-  // Hiệu chuẩn mực nước theo lượng nước đã đong đang có trong bình (không cần đổ hết nước).
-  // Chỉ để HC-SR04 đo đúng thể tích; khối lượng dùng tính nhiệt lượng vẫn là số cân nhập tay.
-  function submitCalVolume(e: FormEvent) {
-    e.preventDefault();
-    const value = Number(calMl.replace(',', '.'));
-    if (!calMl.trim() || !Number.isFinite(value) || value < 50 || value > 1500) {
-      setFeedback({ text: 'Nhập lượng nước đang có trong bình, từ 50 đến 1500 ml.', tone: 'bad' });
-      return;
-    }
-    send({ cmd: 'cal_volume', value: Math.round(value) });
-  }
-
 
   const disabled = locked || !control.ready || Boolean(pending);
   // Thiếu chỉ số để tính c đo thì không cho bật (máy chủ cũng chặn); tắt thì lúc nào cũng được.
@@ -221,19 +209,6 @@ export function ControlCard({ data, refresh }: { data: Dashboard; refresh: () =>
         <button type="submit" className="btn btn--small" disabled={disabled}>Đặt</button>
         <button type="button" className="btn btn--small btn--ghost" disabled={disabled || savedTarget === null}
           onClick={() => send({ cmd: 'set_target', value: null })}>Bỏ</button>
-      </form>
-
-      <div className="target-row cal-row">
-        <span className="cal-row__label"><Icon name="drop" size={16} /> Hiệu chuẩn mực nước</span>
-        <button type="button" className="btn btn--small" disabled={disabled} title="Bình chưa có nước: HC-SR04 đo khoảng cách tới đáy làm mốc chiều cao 0"
-          onClick={() => send({ cmd: 'cal_empty' })}>Bình rỗng</button>
-      </div>
-      <form className="target-row" noValidate onSubmit={submitCalVolume}>
-        <label htmlFor="cal-ml-input" title="Đổ một lượng nước đã đong vào bình, nhập số ml rồi bấm Lưu">Đang có</label>
-        <input id="cal-ml-input" type="number" inputMode="numeric" min={50} max={1500} step={10} value={calMl} placeholder="450"
-          onChange={(e) => setCalMl(e.target.value)} />
-        <span>ml</span>
-        <button type="submit" className="btn btn--small" disabled={disabled}>Lưu</button>
       </form>
 
       {askPin && (
