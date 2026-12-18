@@ -70,7 +70,7 @@ export function KpiRow({ data }: { data: Dashboard }) {
       <Kpi label="Điện áp / Dòng điện" icon="plug" value={fmt(live?.u, 2)} unit="V" sub={`I = ${fmt(live?.i, 3)} A`}
         delta={deltaOver(pts, 'u')} deltaUnit="V" deltaDigits={2} spark={tail.map((p) => p.u)} color="var(--warning)" />
       <Kpi label="Khối lượng nước" icon="drop" value={isNum(massG) ? fmt(massG, 0) : '--'} unit="g"
-        sub={isNum(massG) ? 'Cân trước, nhập ở trang Thí nghiệm' : 'Chưa nhập: cân nước rồi nhập'} color="var(--success)" />
+        sub={isNum(massG) ? `Mực nước ≈ ${fmt(massG / data.device.vessel.areaCm2, 1)} cm · nhập tay` : 'Chưa nhập lượng nước'} color="var(--success)" />
     </div>
   );
 }
@@ -215,16 +215,29 @@ function Gauge({ value, reference }: { value: Num; reference: number }) {
   );
 }
 
+// Gợi ý để c hiệu chỉnh chính xác hơn (thiếu dữ liệu nào thì nói đúng cái đó).
+function fitHint(e: Energy): string {
+  if (e.fitReason === 'no_mass') return 'Nhập lượng nước đã cân để tính c.';
+  if (!isNum(e.cFit)) return 'Đun ổn định ít nhất 4 phút, nhiệt độ tăng ≥ 0,5 °C thì có c hiệu chỉnh.';
+  if (!e.fitCoolPoints) return 'Tắt PTC rồi để đo tiếp 5 phút: đoạn nguội giúp bù thất thoát chính xác hơn.';
+  if (!isNum(e.vesselJK)) return 'Đun thêm một lần với lượng nước chênh ≥ 150 g để trừ nhiệt dung của bình.';
+  return 'Đã bù thất thoát, bỏ lúc dây đốt mới nóng và trừ nhiệt dung bình.';
+}
+
 export function EnergyCard({ energy }: { energy: Energy }) {
+  const hasFit = isNum(energy.cFit);
   const qe = energy.qeJ ?? 0;
   const qw = clamp(energy.qwJ ?? 0, 0, qe || 1);
   const pct = qe > 0 ? (qw / qe) * 100 : 0;
   return (
     <Card id="nang-luong" title="Cân bằng năng lượng" icon="bolt" className="span-4" dark>
-      <Gauge value={energy.specificHeat} reference={energy.specificHeatRef ?? 4180} />
+      <Gauge value={hasFit ? energy.cFit! : energy.specificHeat} reference={energy.specificHeatRef ?? 4180} />
       <p className="gauge__label">
-        c đo, J/(kg·K) · sai số {fmt(energy.specificHeatErrPct, 1)} % · đã trừ bay hơi
+        {hasFit
+          ? <>c hiệu chỉnh ± {fmt(energy.cFitUncert, 0)} J/(kg·K) · sai số {fmt(energy.cFitErrPct, 1)} %</>
+          : <>c thô, J/(kg·K) · sai số {fmt(energy.specificHeatErrPct, 1)} %</>}
       </p>
+      <p className="gauge__hint">{fitHint(energy)}</p>
       <div className="balance" role="img" aria-label={`Q thu chiếm ${fmt(pct, 0)} phần trăm Q tỏa`}>
         <span style={{ width: `${pct}%` }} />
       </div>
@@ -232,6 +245,9 @@ export function EnergyCard({ energy }: { energy: Energy }) {
         <div><dt><i className="sw sw--accent" aria-hidden="true" />Q thu (nước)</dt><dd className="mono">{fmt(isNum(energy.qwJ) ? energy.qwJ / 1000 : null, 2)} kJ</dd></div>
         <div><dt><i className="sw" aria-hidden="true" />Q tỏa (điện)</dt><dd className="mono">{fmt(isNum(energy.qeJ) ? energy.qeJ / 1000 : null, 2)} kJ</dd></div>
         <div><dt>Nhiệt bay hơi</dt><dd className="mono">{fmt(isNum(energy.qEvapJ) ? energy.qEvapJ / 1000 : null, 2)} kJ</dd></div>
+        <div><dt>c thô Q/(m·ΔT)</dt><dd className="mono">{fmt(energy.specificHeat, 0)}</dd></div>
+        <div><dt>Thất thoát k</dt><dd className="mono">{fmt(energy.lossWK, 2)} W/K</dd></div>
+        <div><dt>Nhiệt dung bình</dt><dd className="mono">{isNum(energy.vesselJK) ? `${fmt(energy.vesselJK, 0)} J/K` : 'chưa có'}</dd></div>
         <div><dt>Thất thoát khác</dt><dd className="mono">{fmt(isNum(energy.lossJ) ? energy.lossJ / 1000 : null, 2)} kJ</dd></div>
         <div><dt>Nước{energy.massSource === 'manual' ? ' (nhập tay)' : ''}</dt><dd className="mono">{fmt(energy.massG, 0)} g</dd></div>
         <div><dt>Bay hơi {energy.evapSource === 'measured' ? '(đã cân)' : '(ước tính)'}</dt><dd className="mono">{fmt(energy.evapG, 1)} g</dd></div>

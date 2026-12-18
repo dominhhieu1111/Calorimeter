@@ -21,6 +21,17 @@ const MAX_G = 5000;
 export const unitById = (id: string | null) => UNITS.find((u) => u.id === id) ?? UNITS[0];
 const inUnit = (g: number, unitG: number) => String(Number((g / unitG).toFixed(3)));
 
+// Nhập theo mực nước đo bằng thước (cm) thay cho cân: đổi ra gam theo tiết diện bình. Cân vẫn chính xác hơn.
+const CM_UNIT = { id: 'cm', label: 'cm (mực nước)', g: 0 };
+
+function loadFormUnit() {
+  try {
+    return localStorage.getItem(UNIT_KEY) === 'cm' ? CM_UNIT : loadUnit();
+  } catch {
+    return UNITS[0];
+  }
+}
+
 export function loadUnit() {
   try {
     return unitById(localStorage.getItem(UNIT_KEY));
@@ -29,28 +40,33 @@ export function loadUnit() {
   }
 }
 
-// Máy dùng số nhập tay này thay cảm biến mực nước để tính Q thu và c đo. Bắt buộc có trước khi bật PTC.
+// Lượng nước nhập tay (cân, đong hoặc đo mực nước bằng thước) dùng tính Q thu và c đo. Bắt buộc có trước khi bật PTC.
 export function WaterForm({ data, className = '', onSaved }: { data: Dashboard; className?: string; onSaved?: () => void }) {
   const id = useId();
   const water = data.meta.water;
   const manual = water?.manualG ?? null;
-  const [unit, setUnit] = useState(loadUnit);
-  const [draft, setDraft] = useState(manual !== null ? inUnit(manual, unit.g) : '');
+  // Bình hình trụ: 1 cm mực nước = S cm³ ≈ S gam (S: tiết diện trong của bình).
+  const area = data.device.vessel.areaCm2;
+  const units = [...UNITS, CM_UNIT];
+  const factor = (u: { id: string; g: number }) => (u.id === 'cm' ? area : u.g);
+  const [unit, setUnit] = useState(loadFormUnit);
+  const ug = factor(unit);
+  const [draft, setDraft] = useState(manual !== null ? inUnit(manual, ug) : '');
   const [pinDraft, setPinDraft] = useState('');
   const [needPin, setNeedPin] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    setDraft(manual !== null ? inUnit(manual, unit.g) : '');
+    setDraft(manual !== null ? inUnit(manual, ug) : '');
     setMsg(null);
     // Chỉ chạy khi số đã lưu đổi; đổi đơn vị do changeUnit xử lý.
   }, [manual]);
 
   // Ô đang hiện đúng số đã lưu thì quy đổi sang đơn vị mới; số vừa gõ dở thì giữ nguyên.
   function changeUnit(nextId: string) {
-    const next = unitById(nextId);
-    if (manual !== null && draft === inUnit(manual, unit.g)) setDraft(inUnit(manual, next.g));
+    const next = units.find((u) => u.id === nextId) ?? UNITS[0];
+    if (manual !== null && draft === inUnit(manual, ug)) setDraft(inUnit(manual, factor(next)));
     setUnit(next);
     setMsg(null);
     try {
@@ -88,9 +104,9 @@ export function WaterForm({ data, className = '', onSaved }: { data: Dashboard; 
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const g = Number(draft.replace(',', '.')) * unit.g;
+    const g = Number(draft.replace(',', '.')) * ug;
     if (!draft.trim() || !Number.isFinite(g) || g < MIN_G || g > MAX_G) {
-      setMsg(`Nhập từ ${fmt(MIN_G / unit.g, unit.g === 1 ? 0 : unit.g === 100 ? 1 : 2)} đến ${fmt(MAX_G / unit.g, 0)} ${unit.label}.`);
+      setMsg(`Nhập từ ${fmt(MIN_G / ug, ug === 1 ? 0 : ug === 100 ? 1 : 2)} đến ${fmt(MAX_G / ug, 0)} ${unit.id === 'cm' ? 'cm' : unit.label}.`);
       return;
     }
     save(Math.round(g));
@@ -98,11 +114,11 @@ export function WaterForm({ data, className = '', onSaved }: { data: Dashboard; 
 
   return (
     <form className={`target-row water-form ${className}`} onSubmit={submit} noValidate>
-      <label htmlFor={id}><Icon name="drop" size={16} /> Khối lượng nước</label>
-      <input id={id} type="number" inputMode="decimal" min={MIN_G / unit.g} max={MAX_G / unit.g} step="any" value={draft}
-        placeholder="cân trước" onChange={(e) => setDraft(e.target.value)} />
+      <label htmlFor={id}><Icon name="drop" size={16} /> Lượng nước</label>
+      <input id={id} type="number" inputMode="decimal" min={MIN_G / ug} max={MAX_G / ug} step="any" value={draft}
+        placeholder={unit.id === 'cm' ? 'đo bằng thước' : 'cân trước'} onChange={(e) => setDraft(e.target.value)} />
       <select aria-label="Đơn vị" value={unit.id} onChange={(e) => changeUnit(e.target.value)}>
-        {UNITS.map((u) => <option key={u.id} value={u.id}>{u.label}</option>)}
+        {units.map((u) => <option key={u.id} value={u.id}>{u.label}</option>)}
       </select>
       {needPin && (
         <input type="password" inputMode="numeric" autoComplete="off" aria-label="Mã PIN" placeholder="PIN"
@@ -113,7 +129,7 @@ export function WaterForm({ data, className = '', onSaved }: { data: Dashboard; 
         <button type="button" className="btn btn--small btn--ghost" disabled={busy} onClick={() => save(null)}>Xoá</button>
       )}
       <span className="water-note" role="status" aria-live="polite">
-        {msg ?? (manual !== null ? `Đang dùng ${manual} g` : 'Bắt buộc nhập để bật PTC')}
+        {msg ?? (manual !== null ? `Đang dùng ${manual} g · mực nước ≈ ${fmt(manual / area, 1)} cm` : 'Bắt buộc nhập để bật PTC')}
       </span>
     </form>
   );

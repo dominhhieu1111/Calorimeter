@@ -245,6 +245,17 @@ export function createApp({ service, env = process.env, logger = console, distDi
     }
   });
 
+  // Xoá các lần đo đã lưu dùng để suy nhiệt dung bình (khi đổi bình hoặc dây đốt).
+  api.post('/runs/reset', waterLimiter, (req, res, next) => {
+    try {
+      checkPin(req);
+      service.resetRunFits();
+      res.json({ ok: true });
+    } catch (err) {
+      next(err);
+    }
+  });
+
   // Thí nghiệm cân bằng nhiệt / nhiệt nóng chảy của nước đá (lib/experiment.js).
   const experimentLimiter = rateLimit({ windowMs: 1000, max: 2 });
   api.post('/experiment', experimentLimiter, express.json({ limit: '1kb' }), (req, res, next) => {

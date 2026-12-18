@@ -2,9 +2,10 @@
 
 Tải file `.apk` ở mục **Assets** bên dưới. Cần Android 7.0 trở lên và có Internet.
 
-**Có gì mới (v1.8.0)**
-- Bỏ cảm biến mực nước HC-SR04: bỏ trang Mực nước và phần hiệu chuẩn bình.
-- Ô chỉ số đổi thành Khối lượng nước (số cân nhập tay); mô hình 3D vẽ mực nước theo khối lượng này.
+**Có gì mới (v1.9.0)**
+- Nhiệt dung riêng c tính lại để sai số thấp nhất: bù nhiệt thất thoát, bỏ lúc dây đốt mới nóng, trừ nhiệt dung của bình (sau 2 lần đo với lượng nước khác nhau). Cách cũ vẫn hiện là "c thô".
+- Nhập lượng nước thủ công theo g, ml, lít… hoặc theo mực nước đo bằng thước (cm).
+- Bỏ hẳn phần HC-SR04 còn sót trên web.
 
 **Cài đặt**
 1. Mở file `.apk` trên điện thoại.

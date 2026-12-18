@@ -1,0 +1,124 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { fitHeatCapacity, fitPoints, heatFitSummary, vesselFromRuns } from '../server/lib/heatfit.js';
+import { specificHeat } from '../server/lib/heat.js';
+
+// Mô phỏng vật lí một lần đun: dây đốt có nhiệt dung riêng (nóng lên trước rồi mới truyền cho nước),
+// bình có nhiệt dung, thất thoát Newton ra phòng, DS18B20 làm tròn 0,0625 °C, mẫu mỗi 2 s.
+function simulate({ massG, c = 4180, vesselJK = 60, ptcJK = 30, gWK = 5, lossWK = 0.3, powerW = 20, heatS = 1200, coolS = 600, tRoom = 28 }) {
+  const H = (massG / 1000) * c + vesselJK;
+  let tw = tRoom;
+  let tp = tRoom;
+  const out = [];
+  const dt = 0.1;
+  let seed = 7;
+  const noise = () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5);
+  for (let step = 0; step * dt <= heatS + coolS; step++) {
+    const sec = step * dt;
+    const on = sec < heatS;
+    const p = on ? powerW * (1 + 0.02 * noise()) : 0;
+    const flow = gWK * (tp - tw);
+    tp += ((p - flow) / ptcJK) * dt;
+    tw += ((flow - lossWK * (tw - tRoom)) / H) * dt;
+    if (step % 20 === 0) {
+      out.push({ ts: Math.round(sec * 1000), sec: Math.round(sec), t: Math.round(tw / 0.0625) * 0.0625, t0: tRoom, p: on ? p : 0, heater: on, qv: 0 });
+    }
+  }
+  return out;
+}
+
+test('cách cũ Q/(m·ΔT) sai lớn khi có thất thoát và nhiệt dung bình', () => {
+  const s = simulate({ massG: 800, lossWK: 0.6 });
+  const heat = s.filter((x) => x.heater);
+  const last = heat.at(-1);
+  const qe = heat.reduce((acc, x, k) => (k ? acc + ((x.p + heat[k - 1].p) / 2) * ((x.ts - heat[k - 1].ts) / 1000) : 0), 0);
+  const cOld = specificHeat(qe, 800, last.t - last.t0);
+  assert.ok(cOld > 4180 * 1.08, `c cũ = ${cOld}`);
+});
+
+test('khớp cả đoạn đun và đoạn nguội: tách được nhiệt dung H và thất thoát k', () => {
+  const s = simulate({ massG: 800, lossWK: 0.6 });
+  const fit = fitHeatCapacity(fitPoints(s).points);
+  const trueH = 0.8 * 4180 + 60 + 30; // dây đốt nóng theo nước nên nhiệt dung của nó cũng tính vào
+  assert.ok(Math.abs(fit.H - trueH) / trueH < 0.02, `H = ${fit.H}, đúng ${trueH}`);
+  assert.ok(Math.abs(fit.k - 0.6) < 0.15, `k = ${fit.k}`);
+  assert.ok(fit.coolPoints > 10);
+});
+
+test('một lần đo: c hiệu chỉnh sát 4180 hơn nhiều so với cách cũ', () => {
+  const s = simulate({ massG: 800, lossWK: 0.6 });
+  const r = heatFitSummary(s, { massAvgG: 800 });
+  assert.ok(Math.abs(r.cFitErrPct) < 5, `sai số ${r.cFitErrPct} %`);
+});
+
+test('hai khối lượng khác nhau: suy ra nhiệt dung bình, c sai số dưới 1,5 %', () => {
+  const runs = [500, 900].map((m) => {
+    const fit = fitHeatCapacity(fitPoints(simulate({ massG: m, lossWK: 0.4 })).points);
+    return { m, H: fit.H };
+  });
+  const v = vesselFromRuns(runs);
+  assert.ok(v && Math.abs(v.vesselJK - 90) < 25, `C_b = ${v?.vesselJK}`);
+  const r = heatFitSummary(simulate({ massG: 700, lossWK: 0.4 }), { massAvgG: 700, runs });
+  assert.ok(Math.abs(r.cFitErrPct) < 1.5, `sai số ${r.cFitErrPct} %`);
+});
+
+test('chưa đủ dữ liệu (mới bật 2 phút) thì chưa tính', () => {
+  const s = simulate({ massG: 800, heatS: 120, coolS: 0 });
+  const r = heatFitSummary(s, { massAvgG: 800 });
+  assert.equal(r.cFit, null);
+  assert.equal(r.fitReason, 'no_data');
+});
+
+test('các lần đo cùng khối lượng thì không tách được nhiệt dung bình', () => {
+  assert.equal(vesselFromRuns([{ m: 500, H: 2200 }, { m: 520, H: 2280 }]), null);
+});
+
+test('máy chủ: hai lần đun với khối lượng khác nhau → lưu H từng lần, lần sau trừ được nhiệt dung bình', async () => {
+  const { DashboardService } = await import('../server/lib/service.js');
+  const { SampleStore } = await import('../server/lib/store.js');
+  let clock = 1_000_000;
+  const svc = new DashboardService({ store: new SampleStore(), now: () => clock, logger: { info() {}, warn() {}, error() {} } }).start();
+  const feed = (massG) => {
+    svc.setWaterMass(massG);
+    const base = clock;
+    for (const s of simulate({ massG, lossWK: 0.4 })) {
+      clock = base + s.ts;
+      svc.ingestMqtt({ device_id: 'esp', temperature_c: s.t, power_w: s.p, voltage_v: 12, current_a: s.p / 12, heater_on: s.heater });
+    }
+    clock += 2000;
+  };
+  feed(500);
+  feed(900); // đổi khối lượng → lưu lần 500 g; bật lại → lần mới
+  svc.setWaterMass(700); // lưu lần 900 g
+  assert.equal(svc.runFits.length, 2);
+  const v = vesselFromRuns(svc.runFits); // lần đo hiện tại không tự góp vào C_b của chính nó
+  assert.ok(v && v.vesselJK > 40 && v.vesselJK < 140, `C_b = ${v?.vesselJK}`);
+  assert.ok(Math.abs(v.cTwoMass - 4180) / 4180 < 0.03, `c = ${v.cTwoMass}`);
+});
+
+test('đun lại nước đã ấm (nóng hơn phòng 12 °C): có đoạn nguội thì vẫn tách đúng H và k', () => {
+  // Nước bắt đầu ở 40 °C trong phòng 28 °C.
+  const warm = simulateWarm({ massG: 800, lossWK: 0.8, tRoom: 28, tStart: 40 });
+  const fit = fitHeatCapacity(fitPoints(warm).points);
+  const trueH = 0.8 * 4180 + 90;
+  assert.ok(Math.abs(fit.H - trueH) / trueH < 0.02, `H = ${fit.H}`);
+  assert.ok(Math.abs(fit.k - 0.8) < 0.1, `k = ${fit.k}`);
+});
+
+function simulateWarm({ massG, lossWK, tRoom, tStart, c = 4180, vesselJK = 60, ptcJK = 30, gWK = 5, powerW = 20, heatS = 1200, coolS = 600 }) {
+  const H = (massG / 1000) * c + vesselJK;
+  let tw = tStart;
+  let tp = tStart;
+  const out = [];
+  const dt = 0.1;
+  for (let step = 0; step * dt <= heatS + coolS; step++) {
+    const sec = step * dt;
+    const on = sec < heatS;
+    const p = on ? powerW : 0;
+    const flow = gWK * (tp - tw);
+    tp += ((p - flow) / ptcJK) * dt;
+    tw += ((flow - lossWK * (tw - tRoom)) / H) * dt;
+    if (step % 20 === 0) out.push({ ts: Math.round(sec * 1000), sec: Math.round(sec), t: Math.round(tw / 0.0625) * 0.0625, t0: tStart, p, heater: on, qv: 0 });
+  }
+  return out;
+}

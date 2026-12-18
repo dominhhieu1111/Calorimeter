@@ -47,7 +47,7 @@ export function sendControl(command: ControlCommand, pin: string | null) {
   });
 }
 
-// Khối lượng nước nhập tay (g); null = dùng lại HC-SR04.
+// Lượng nước nhập tay (g); null = xoá.
 export function setWaterMass(g: number | null, pin: string | null) {
   return request<{ ok: true; water: { manualG: number | null; sensorMl: number | null } }>('/api/water', {
     method: 'POST',

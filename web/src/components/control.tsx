@@ -30,7 +30,6 @@ const DEVICE_REASONS: Record<string, string> = {
   temp_sensor: 'mất cảm biến nhiệt DS18B20',
   expired: 'lệnh đến quá trễ (> 30 giây)',
   bad_value: 'giá trị không hợp lệ',
-  no_level: 'HC-SR04 chưa đo được khoảng cách',
   too_low: 'cột nước quá thấp, hãy hiệu chuẩn bình rỗng trước',
   too_close: 'cảm biến chỉ đo được dưới 8 cm: gắn cảm biến trên nắp, hướng thẳng xuống đáy bình rỗng rồi bấm lại',
   bad_cal: 'số ml nhập vào không khớp khoảng cách đo được, kiểm tra lại lượng nước và vị trí cảm biến',
@@ -87,9 +86,6 @@ export function ControlCard({ data, refresh }: { data: Dashboard; refresh: () =>
       let text: string;
       if (c.cmd === 'on') text = 'Thiết bị xác nhận: PTC đã BẬT.';
       else if (c.cmd === 'off') text = 'Thiết bị xác nhận: PTC đã TẮT.';
-      else if (c.cmd === 'cal_empty') text = 'Đã lưu hiệu chuẩn bình rỗng (khoảng cách cảm biến → đáy).';
-      else if (c.cmd === 'cal_full') text = 'Đã lưu hiệu chuẩn bình đầy: mực nước hiện tại = 100 %.';
-      else if (c.cmd === 'cal_volume') text = `Đã hiệu chuẩn: mực nước hiện tại = ${c.value} ml.`;
       else if ('value' in c && c.value !== null) text = `Thiết bị xác nhận: PTC sẽ tự ngắt ở ${c.value} °C.`;
       else text = 'Thiết bị xác nhận: đã bỏ mốc tự ngắt.';
       setFeedback({ text, tone: 'ok' });

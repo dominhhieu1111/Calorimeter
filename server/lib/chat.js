@@ -3,6 +3,10 @@
 // tự xưng là "Trợ lý nội bộ", không giả vờ là LLM.
 import { isNum } from './stats.js';
 
+// c tốt nhất đang có: c hiệu chỉnh (bù thất thoát, lib/heatfit.js), chưa có thì c thô Q/(m·ΔT).
+const cBest = (e) => (isNum(e?.cFit) ? e.cFit : e?.specificHeat);
+const cBestErr = (e) => (isNum(e?.cFit) ? e.cFitErrPct : e?.specificHeatErrPct);
+
 export const LOCAL_ENGINE_LABEL = 'Trợ lý nội bộ (luật + số liệu live, không dùng LLM)';
 
 export const INTENTS = ['overview', 'temperature', 'power', 'control', 'forecast', 'anomaly', 'efficiency', 'level', 'run',
@@ -150,7 +154,7 @@ export function localReply(intent, ctx) {
         '• Q = Ū·Ī·t: cách tính trong SGK, Ū và Ī là trung bình lúc PTC bật, t là thời gian PTC bật (s).',
         '• Q thu = m·c·(T − T₀): m là khối lượng nước nhập trên web (bắt buộc trước khi bật PTC), c = 4180 J/(kg·K).',
         '• Nhiệt dung riêng đo được: c đo = Q tỏa / (m·ΔT), so với chuẩn 4180 J/(kg·K) ra sai số. c đo lớn hơn chuẩn vì một phần nhiệt thất thoát ra vỏ bình và không khí.',
-        `Hiện tại: Q tỏa = ${f(kJ(energy?.qeJ), 2)} kJ, c đo = ${f(energy?.specificHeat, 0)} J/(kg·K), sai số ${f(energy?.specificHeatErrPct, 1)} %${tag}.`,
+        `Hiện tại: Q tỏa = ${f(kJ(energy?.qeJ), 2)} kJ, c = ${f(cBest(energy), 0)} J/(kg·K), sai số ${f(cBestErr(energy), 1)} %${tag}.`,
       ].join('\n');
 
     case 'level': {
@@ -250,8 +254,8 @@ export function localReply(intent, ctx) {
       if (!energy) return 'Chưa có số liệu năng lượng.';
       const loss = isNum(energy.lossJ) ? ` Thất thoát khoảng ${f(energy.lossJ / 1000, 2)} kJ ra môi trường.` : '';
       return `Từ lần đặt lại gần nhất: Q tỏa = ${f(energy.qeJ / 1000, 2)} kJ, Q thu = ${f(energy.qwJ / 1000, 2)} kJ, ` +
-        `nhiệt dung riêng đo được c = ${f(energy.specificHeat, 0)} J/(kg·K) (chuẩn ${energy.specificHeatRef ?? 4180}, ` +
-        `sai số ${f(energy.specificHeatErrPct, 1)} %)${tag}.${loss} Điện năng 24 giờ: ${f(energy.kWh24h, 4)} kWh.`;
+        `nhiệt dung riêng đo được c = ${f(cBest(energy), 0)} J/(kg·K) (chuẩn ${energy.specificHeatRef ?? 4180}, ` +
+        `sai số ${f(cBestErr(energy), 1)} %${isNum(energy.cFit) ? ", đã bù thất thoát" : ""})${tag}.${loss} Điện năng 24 giờ: ${f(energy.kWh24h, 4)} kWh.`;
     }
 
     case 'connection': {
@@ -271,7 +275,7 @@ export function localReply(intent, ctx) {
       const water = isNum(live.v) ? ` Nước ${Math.round(live.v)} ml (${f(live.pct, 0)} % bình 1,5 L).` : '';
       const trend = reg?.status === 'ok' ? ` ${etaSentence(reg)}` : '';
       const alert = active.length ? ` Cảnh báo: ${active.map((a) => a.title.toLowerCase()).join(', ')}.` : ' Không có bất thường.';
-      return `Tổng quan${tag}: T = ${f(live.t, 2)} °C, P = ${f(live.p, 1)} W, c đo = ${f(energy?.specificHeat, 0)} J/(kg·K).${heaterSentence(live)}${water}${trend}${alert}`;
+      return `Tổng quan${tag}: T = ${f(live.t, 2)} °C, P = ${f(live.p, 1)} W, c = ${f(cBest(energy), 0)} J/(kg·K).${heaterSentence(live)}${water}${trend}${alert}`;
     }
   }
 }
@@ -309,7 +313,8 @@ function llmSnapshot(ctx) {
     },
     nang_luong: energy && {
       Q_toa_J: energy.qeJ, Q_thu_J: energy.qwJ, khoi_luong_nuoc_g: energy.massG,
-      c_do_J_kgK: energy.specificHeat, sai_so_so_voi_4180_phan_tram: energy.specificHeatErrPct, dien_nang_24h_kWh: energy.kWh24h,
+      c_hieu_chinh_J_kgK: energy.cFit, sai_so_c_hieu_chinh_phan_tram: energy.cFitErrPct, he_so_that_thoat_W_K: energy.lossWK,
+      nhiet_dung_binh_J_K: energy.vesselJK, c_do_J_kgK: energy.specificHeat, sai_so_so_voi_4180_phan_tram: energy.specificHeatErrPct, dien_nang_24h_kWh: energy.kWh24h,
     },
     du_doan: reg && {
       trang_thai: reg.status, toc_do_tang_C_moi_phut: reg.slopePerMin, R2: reg.r2, do_tin_cay: reg.confidenceLabel ?? reg.confidence, du_kien_dat: reg.eta,

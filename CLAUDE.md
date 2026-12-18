@@ -103,6 +103,11 @@ Cần `secrets.h` thật mới biên dịch được (thiếu thì `#error "Chua
 - `lib/run.js`: mỗi lần PTC chuyển TẮT → BẬT là một **lần đo** mới; Q tỏa = ∫P·dt (bỏ qua khoảng mất dữ liệu > 30 s).
 - `lib/heat.js`: **c đo = Q tỏa / (m·ΔT)**, `WATER_C = 4180`, chỉ tính khi ΔT ≥ 0,5 °C và nước ≥ 50 ml;
   sai số δ = (c − 4180)/4180. (Hiệu suất H đã bỏ, thay bằng c đo.)
+- `lib/heatfit.js` (**c hiệu chỉnh**, hiện chính trên web, app, trợ lý): khớp bình phương tối thiểu P − P_bay hơi = H·dT/dt + k·(T − T₀) (+ hằng số khi có
+  đoạn nguội → ước lượng nhiệt độ phòng); dT/dt = hồi quy ±60 s; bỏ 150 s đầu sau khi bật và sau khi tắt PTC. c = (H − C_bình)/m_tb.
+  C_bình (nhiệt dung bình + dây đốt) suy từ các lần đo đã lưu `runFits` (settings.json, tối đa 8, R² ≥ 0,9) với khối lượng
+  chênh ≥ 150 g: H = c·m + C_bình. Lưu lần đo khi đổi khối lượng nước hoặc khi PTC bật lần mới; `POST /api/runs/reset` xoá.
+  Cách cũ Q/(m·ΔT) vẫn hiện là "c thô".
 - `lib/evaporation.js`: ước tính nước bay hơi theo thời gian thực ṁ = K·A·(x_s(T nước) − x_kk) (x: độ ẩm tuyệt đối,
   không khí lấy theo T₀ với 60 % ẩm), nhiệt hơi mang đi L(T) = 2,501·10⁶ − 2370·T. `run.js` cộng dồn `ev` (g), `qv` (J);
   **c đo = (Q tỏa − Q bay hơi) / (m_tb·ΔT)**, m_tb = m đầu − Δm/2. Nhập khối lượng cân lại sau khi đun (`POST /api/water/end`,
@@ -118,15 +123,15 @@ Cần `secrets.h` thật mới biên dịch được (thiếu thì `#error "Chua
 ## Web/app (`web/src/`)
 
 3 trang (`layout.tsx`): **Tổng quan** (chỉ số, mô hình 3D, `ControlCard` bật/tắt PTC + mốc tự ngắt,
-`StatusCard`, `WifiCard` chọn mạng cho ESP32), **Thí nghiệm** (`run.tsx`: ô nhập khối lượng nước, khung thời gian,
-bảng mốc, CSV; biểu đồ; `EnergyCard` c đo), **Phân tích AI** (trang Mực nước và phần hiệu chuẩn đã bỏ cùng HC-SR04). Trợ lý AI: `assistant.tsx` (hiện
+`StatusCard`, `WifiCard` chọn mạng cho ESP32), **Thí nghiệm** (`run.tsx`: ô nhập lượng nước — g, kg, lạng, ml, lít hoặc cm mực nước (× tiết diện bình), khung thời gian,
+bảng mốc, CSV; biểu đồ; `EnergyCard` c hiệu chỉnh + c thô, k, C_bình), **Phân tích AI** (trang Mực nước và phần hiệu chuẩn đã bỏ cùng HC-SR04). Trợ lý AI: `assistant.tsx` (hiện
 markdown đậm/mã). Giao diện đã lược bớt chữ thừa — giữ gọn khi sửa. Service worker cache tĩnh, không cache `/api`.
 
 ## Lệnh
 
 ```
 npm ci            # cài
-npm test          # 65 test
+npm test          # 73 test
 npm run typecheck
 npm run build     # typecheck + vite build ra dist/
 npm start         # chạy server (SIMULATE=on để chạy dữ liệu giả)

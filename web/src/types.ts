@@ -121,6 +121,19 @@ export interface Energy {
   evapSource?: 'estimate' | 'measured' | null;
   massAvgG?: Num; // khối lượng trung bình dùng để tính c đo
   endG?: Num; // khối lượng cân lại sau khi đun
+  // c hiệu chỉnh (server/lib/heatfit.js): khớp P = H·dT/dt + k·(T − T₀), c = (H − C_bình)/m
+  cFit?: Num;
+  cFitErrPct?: Num;
+  cFitUncert?: Num; // ± (khoảng tin cậy ~95 %)
+  heatCapJK?: Num; // H
+  lossWK?: Num; // k
+  vesselJK?: Num; // C_bình, từ các lần đo khối lượng khác nhau
+  vesselRuns?: number;
+  cTwoMass?: Num;
+  fitR2?: Num;
+  fitHeatPoints?: number;
+  fitCoolPoints?: number;
+  fitReason?: 'no_data' | 'short' | 'no_mass' | null;
   runSeconds: Num;
   kWhRun: Num;
   kWh24h: Num;
@@ -240,6 +253,8 @@ export interface RunInfo {
 }
 
 export interface RunPointData {
+  cFit?: Num; // c hiệu chỉnh tới mốc này (null khi chưa đủ dữ liệu)
+  cFitErrPct?: Num;
   ts: number;
   sec: number;
   onSec: number;

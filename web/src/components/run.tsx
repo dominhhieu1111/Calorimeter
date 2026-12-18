@@ -43,9 +43,9 @@ function saveRows(rows: SavedRow[]) {
 function downloadCsv(rows: SavedRow[]) {
   const num = (v: Num, d: number) => (isNum(v) ? v.toFixed(d).replace('.', ',') : '');
   const head = ['Lần đo bắt đầu', 'Mốc t (s)', 't PTC bật (s)', 'U (V)', 'I (A)', 'P (W)', 'T (°C)', 'ΔT (°C)',
-    'Q tỏa ∫P·dt (J)', 'Q = U·I·t (J)', 'Q thu (J)', 'c đo (J/(kg·K))', 'Sai số c (%)'];
+    'Q tỏa ∫P·dt (J)', 'Q = U·I·t (J)', 'Q thu (J)', 'c thô Q/(m·ΔT) (J/(kg·K))', 'Sai số c thô (%)', 'c hiệu chỉnh (J/(kg·K))', 'Sai số c hiệu chỉnh (%)'];
   const lines = rows.map((r) => [clockSec(r.startTs), r.sec, r.onSec, num(r.u, 3), num(r.i, 4), num(r.p, 3), num(r.t, 2),
-    num(r.dT, 2), num(r.qe, 1), num(r.qUIt, 1), num(r.qw, 1), num(r.cw, 0), num(cErr(r.cw), 1)].join(';'));
+    num(r.dT, 2), num(r.qe, 1), num(r.qUIt, 1), num(r.qw, 1), num(r.cw, 0), num(cErr(r.cw), 1), num(r.cFit ?? null, 0), num(r.cFitErrPct ?? null, 1)].join(';'));
   const blob = new Blob(['﻿' + [head.join(';'), ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -153,8 +153,8 @@ export function RunCard({ data }: { data: Dashboard }) {
                 <div><dt>Q tỏa</dt><dd className="mono">{fmt(kJ(pt.qe), 3)} <small>kJ</small></dd></div>
                 <div><dt>Nước</dt><dd className="mono">{fmt(pt.massG ?? null, 0)} <small>g</small></dd></div>
                 <div><dt>Q thu</dt><dd className="mono">{fmt(kJ(pt.qw), 3)} <small>kJ</small></dd></div>
-                <div><dt>c đo</dt><dd className="mono">{fmt(pt.cw, 0)} <small>J/(kg·K)</small></dd></div>
-                <div><dt>Sai số c</dt><dd className="mono">{fmt(cErr(pt.cw), 1)} <small>%</small></dd></div>
+                <div><dt>{isNum(pt.cFit) ? 'c hiệu chỉnh' : 'c thô'}</dt><dd className="mono">{fmt(isNum(pt.cFit) ? pt.cFit : pt.cw, 0)} <small>J/(kg·K)</small></dd></div>
+                <div><dt>Sai số c</dt><dd className="mono">{fmt(isNum(pt.cFit) ? pt.cFitErrPct : cErr(pt.cw), 1)} <small>%</small></dd></div>
               </dl>
               <div className="run-actions">
                 <button type="button" className="btn btn--small" onClick={addRow}><Icon name="check" size={14} /> Ghi mốc này vào bảng</button>
@@ -180,7 +180,7 @@ export function RunCard({ data }: { data: Dashboard }) {
                 <tr>
                   <th scope="col">Lần đo</th><th scope="col">t</th><th scope="col">U (V)</th><th scope="col">I (A)</th>
                   <th scope="col">P (W)</th><th scope="col">T (°C)</th><th scope="col">ΔT</th>
-                  <th scope="col">Q=U·I·t (kJ)</th><th scope="col">∫P·dt (kJ)</th><th scope="col">Q thu (kJ)</th><th scope="col">c đo</th><th scope="col">Sai số (%)</th>
+                  <th scope="col">Q=U·I·t (kJ)</th><th scope="col">∫P·dt (kJ)</th><th scope="col">Q thu (kJ)</th><th scope="col">c</th><th scope="col">Sai số (%)</th>
                   <th scope="col"><span className="sr-only">Xoá</span></th>
                 </tr>
               </thead>
@@ -197,8 +197,8 @@ export function RunCard({ data }: { data: Dashboard }) {
                     <td className="mono">{fmt(kJ(r.qUIt), 3)}</td>
                     <td className="mono">{fmt(kJ(r.qe), 3)}</td>
                     <td className="mono">{fmt(kJ(r.qw), 3)}</td>
-                    <td className="mono">{fmt(r.cw, 0)}</td>
-                    <td className="mono">{fmt(cErr(r.cw), 1)}</td>
+                    <td className="mono">{fmt(isNum(r.cFit) ? r.cFit : r.cw, 0)}</td>
+                    <td className="mono">{fmt(isNum(r.cFit) ? r.cFitErrPct : cErr(r.cw), 1)}</td>
                     <td>
                       <button type="button" className="icon-btn" aria-label={`Xoá mốc ${fmtDuration(r.sec)}`}
                         onClick={() => setRows((prev) => prev.filter((x) => x !== r))}>
