@@ -22,7 +22,9 @@ const AFTER_OFF_S = 150; // bỏ sau khi tắt PTC
 const MAX_GAP_S = 30;
 const MIN_HEAT_POINTS = 6; // ≥ 1 phút đun ổn định
 const MIN_SPAN_C = 0.5; // nhiệt độ phải tăng ít nhất 0,5 °C trong đoạn dùng để khớp
-const MIN_MASS_SPREAD_G = 150; // các lần đo phải chênh khối lượng ít nhất 150 g mới tách được C_b
+const MIN_MASS_SPREAD_G = 150;
+const C_MIN = 2000; // c hiệu chỉnh hợp lí phải nằm trong khoảng này
+const C_MAX = 12000; // các lần đo phải chênh khối lượng ít nhất 150 g mới tách được C_b
 
 const heaterOf = (s) => (typeof s.heater === 'boolean' ? s.heater : isNum(s.p) && s.p > 0.5);
 
@@ -129,10 +131,19 @@ export function fitHeatCapacity(points) {
   const use = pts.filter((q) => (q.on ? q.slope > 0 : true));
   const cool = use.filter((q) => !q.on).length;
   const ys = use.map((q) => q.y);
-  const tries = [];
-  if (cool >= 10) tries.push(use.map((q) => [q.slope, q.dT, 1]));
-  tries.push(use.map((q) => [q.slope, q.dT]));
-  tries.push(use.map((q) => [q.slope]));
+  // Chỉ có đoạn đun (chưa tắt PTC để nguội): không tách được thất thoát k. Nước nóng không đều làm nhiệt độ
+  // lúc đầu vọt nhanh rồi chậm lại, khớp k từ đó sẽ ra k lớn vô lý và c âm. Khi đó lấy H = ΣP/Σ(dT/dt)
+  // (tức nhiệt lượng chia độ tăng nhiệt độ sau 150 s khởi động), coi k = 0: c còn lệch dương do thất thoát
+  // nhưng ổn định, không nhảy. Có ≥ 10 điểm nguội mới khớp đủ H, k và nhiệt độ phòng.
+  if (cool < 10) {
+    const sy = heat.reduce((a, q) => a + q.y, 0);
+    const ss = heat.reduce((a, q) => a + q.slope, 0);
+    if (!(ss > 0) || !(sy > 0)) return null;
+    const ratios = heat.map((q) => q.y / q.slope).sort((a, b) => a - b);
+    const iqr = ratios[Math.floor(ratios.length * 0.75)] - ratios[Math.floor(ratios.length * 0.25)];
+    return { H: sy / ss, k: 0, roomOffsetC: null, r2: null, seH: iqr / Math.sqrt(heat.length), heatPoints: heat.length, coolPoints: cool };
+  }
+  const tries = [use.map((q) => [q.slope, q.dT, 1]), use.map((q) => [q.slope, q.dT]), use.map((q) => [q.slope])];
   let fit = null;
   let rows = null;
   for (const X of tries) {
@@ -196,6 +207,8 @@ export function heatFitSummary(samples, { massAvgG = null, runs = [] } = {}) {
   if (!isNum(massAvgG) || massAvgG < 50) return { ...out, fitReason: 'no_mass' };
   const mKg = massAvgG / 1000;
   const c = (fit.H - (vessel?.vesselJK ?? 0)) / mKg;
+  // Ngoài 2000–12000 J/(kg.K) là khớp hỏng (mất dữ liệu, cảm biến lệch chỗ): không hiện, dùng c thô.
+  if (!(c >= C_MIN && c <= C_MAX)) return { ...out, fitReason: 'unreliable' };
   return {
     ...out,
     cFit: round(c, 0),

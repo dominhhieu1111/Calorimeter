@@ -2,10 +2,10 @@
 
 Tải file `.apk` ở mục **Assets** bên dưới. Cần Android 7.0 trở lên và có Internet.
 
-**Có gì mới (v1.10.0)**
-- Firmware 1.3.1: INA219 đấu ngược VIN+/VIN− thì tự đảo dấu dòng điện, không còn báo nhầm "PTC bật mà không có dòng".
-- Cảnh báo "PTC bật nhưng không có dòng" hướng dẫn đúng đường dây mới.
-- Giữ nguyên các thay đổi của v1.9.0: c hiệu chỉnh sai số thấp, nhập mực nước thủ công.
+**Có gì mới (v1.11.0)**
+- Sửa lỗi c hiệu chỉnh ra sai số âm lớn khi mới đun (chưa tắt PTC để nguội): giờ c ổn định, không nhảy.
+- c hiệu chỉnh vô lý (ngoài 2000–12000 J/(kg·K)) thì không hiện, kèm gợi ý khuấy đều, đun lâu hơn.
+- INA219 đấu ngược VIN+/VIN− thì firmware 1.3.1 tự đảo dấu dòng điện.
 
 **Cài đặt**
 1. Mở file `.apk` trên điện thoại.

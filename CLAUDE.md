@@ -109,7 +109,8 @@ Cần `secrets.h` thật mới biên dịch được (thiếu thì `#error "Chua
   đoạn nguội → ước lượng nhiệt độ phòng); dT/dt = hồi quy ±60 s; bỏ 150 s đầu sau khi bật và sau khi tắt PTC. c = (H − C_bình)/m_tb.
   C_bình (nhiệt dung bình + dây đốt) suy từ các lần đo đã lưu `runFits` (settings.json, tối đa 8, R² ≥ 0,9) với khối lượng
   chênh ≥ 150 g: H = c·m + C_bình. Lưu lần đo khi đổi khối lượng nước hoặc khi PTC bật lần mới; `POST /api/runs/reset` xoá.
-  Cách cũ Q/(m·ΔT) vẫn hiện là "c thô".
+  Chưa có đoạn nguội (< 10 điểm sau khi tắt PTC) thì không khớp k (nước nóng không đều làm ra k lớn, c âm): H = ΣP/Σ(dT/dt),
+  k = 0, không lưu vào `runFits`. c ngoài 2000–12000 → `fitReason: unreliable`, web dùng c thô. Cách cũ Q/(m·ΔT) vẫn hiện là "c thô".
 - `lib/evaporation.js`: ước tính nước bay hơi theo thời gian thực ṁ = K·A·(x_s(T nước) − x_kk) (x: độ ẩm tuyệt đối,
   không khí lấy theo T₀ với 60 % ẩm), nhiệt hơi mang đi L(T) = 2,501·10⁶ − 2370·T. `run.js` cộng dồn `ev` (g), `qv` (J);
   **c đo = (Q tỏa − Q bay hơi) / (m_tb·ΔT)**, m_tb = m đầu − Δm/2. Nhập khối lượng cân lại sau khi đun (`POST /api/water/end`,
@@ -133,7 +134,7 @@ markdown đậm/mã). Giao diện đã lược bớt chữ thừa — giữ gọ
 
 ```
 npm ci            # cài
-npm test          # 73 test
+npm test          # 75 test
 npm run typecheck
 npm run build     # typecheck + vite build ra dist/
 npm start         # chạy server (SIMULATE=on để chạy dữ liệu giả)

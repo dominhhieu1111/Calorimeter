@@ -122,3 +122,22 @@ function simulateWarm({ massG, lossWK, tRoom, tStart, c = 4180, vesselJK = 60, p
   }
   return out;
 }
+
+test('chỉ có đoạn đun (chưa nguội): c hiệu chỉnh không âm và không nhảy, k = 0', () => {
+  const s = simulate({ massG: 500, lossWK: 0.5, coolS: 0 });
+  const r = heatFitSummary(s, { massAvgG: 500 });
+  const heat = s.filter((x) => x.heater);
+  const last = heat.at(-1);
+  const qe = heat.reduce((acc, x, k) => (k ? acc + ((x.p + heat[k - 1].p) / 2) * ((x.ts - heat[k - 1].ts) / 1000) : 0), 0);
+  const raw = specificHeat(qe, 500, last.t - last.t0);
+  assert.ok(r.cFitErrPct > 0, `sai số ${r.cFitErrPct} % phải dương (còn thất thoát), không âm`);
+  assert.ok(r.cFitErrPct < 30 && raw > 4180, `c hiệu chỉnh ${r.cFit}, c thô ${raw}`);
+  assert.equal(r.lossWK, 0);
+});
+
+test('nhiệt độ lúc đầu vọt nhanh rồi chậm lại (nước nóng không đều): không ra k lớn vô lý, c không âm', () => {
+  // Đầu dò nằm trong dòng nước nóng: 5 phút đầu đọc cao hơn trung bình tới 2 °C, sau đó khớp dần.
+  const s = simulate({ massG: 500, lossWK: 0.3, coolS: 0 }).map((x) => ({ ...x, t: x.t + 2 * Math.exp(-((x.sec - 200) ** 2) / (2 * 150 ** 2)) }));
+  const r = heatFitSummary(s, { massAvgG: 500 });
+  assert.ok(r.cFit === null || r.cFitErrPct > -10, `sai số ${r.cFitErrPct} %`);
+});

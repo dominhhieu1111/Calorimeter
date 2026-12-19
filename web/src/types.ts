@@ -133,7 +133,7 @@ export interface Energy {
   fitR2?: Num;
   fitHeatPoints?: number;
   fitCoolPoints?: number;
-  fitReason?: 'no_data' | 'short' | 'no_mass' | null;
+  fitReason?: 'no_data' | 'short' | 'no_mass' | 'unreliable' | null;
   runSeconds: Num;
   kWhRun: Num;
   kWh24h: Num;

@@ -218,6 +218,7 @@ function Gauge({ value, reference }: { value: Num; reference: number }) {
 // Gợi ý để c hiệu chỉnh chính xác hơn (thiếu dữ liệu nào thì nói đúng cái đó).
 function fitHint(e: Energy): string {
   if (e.fitReason === 'no_mass') return 'Nhập lượng nước đã cân để tính c.';
+  if (e.fitReason === 'unreliable') return 'Số liệu lần này chưa khớp (nước nóng không đều hoặc mất dữ liệu): khuấy đều, đun lâu hơn.';
   if (!isNum(e.cFit)) return 'Đun ổn định ít nhất 4 phút, nhiệt độ tăng ≥ 0,5 °C thì có c hiệu chỉnh.';
   if (!e.fitCoolPoints) return 'Tắt PTC rồi để đo tiếp 5 phút: đoạn nguội giúp bù thất thoát chính xác hơn.';
   if (!isNum(e.vesselJK)) return 'Đun thêm một lần với lượng nước chênh ≥ 150 g để trừ nhiệt dung của bình.';
