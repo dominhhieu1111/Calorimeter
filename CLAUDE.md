@@ -68,7 +68,9 @@ GND chung bắt buộc: V− nguồn tổ ong = GND ESP32 (thiếu thì INA219 b
   = bỏ; ngắt sớm theo quán tính nhiệt tự học để không vượt mốc, tắt hẳn chứ không giữ nhiệt), `cal_empty`, `cal_full`, `cal_height` (`value` = chiều cao cột nước đo bằng thước, 0,5–60 cm: cảm biến → đáy = d + chiều cao; web không dùng), `cal_volume` (`value` = số ml đang có, 50–1500; web: ô "Đang có … ml" cạnh nút Bình rỗng), `wifi_scan`, `wifi_connect` (`value` = tên mạng đã lưu; chờ 1,5 s rồi chuyển, không
   vào được thì quay về mạng mạnh nhất). Thiết bị trả `ack` trong bản tin data kế tiếp.
 - **An toàn:** nước ≥ 85 °C tắt PTC, chỉ bật lại khi < 80 °C; mất DS18B20 thì khoá PTC; mất MQTT > 60 s thì tắt;
-  relay tắt mà còn dòng > 0,1 A → `relay_stuck`, bật mà < 50 mA → `no_current`; khởi động PTC luôn tắt.
+  relay tắt mà còn |dòng| > 0,1 A → `relay_stuck`, bật mà |dòng| < 50 mA → `no_current`; khởi động PTC luôn tắt.
+  INA219 đấu ngược VIN+/VIN− (dòng âm ≥ 4 lần liên tiếp khi PTC bật) → tự đảo dấu I, P (lưu NVS `inarev`), màn báo
+  "INA219 nguoc, da tu sua"; đấu lại đúng chiều thì tự bỏ.
 - **Wi-Fi:** tối đa 8 mạng nạp sẵn trong `secrets.h` (`WIFI_SSID`, `WIFI_SSID_2`…`_8`) + 5 mạng lưu bằng Wi-Fi cài
   đặt (NVS); tự vào mạng đã biết có sóng mạnh nhất; mạng vào không được (sai mật khẩu 10 phút, không thấy 1 phút,
   quá giờ 2 phút) bị gác lại, thử mạng kế tiếp kể cả mạng không thấy trong lần quét. Đã có mạng thì giữ nguyên,

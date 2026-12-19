@@ -93,7 +93,7 @@
 #define TOPIC_STATUS "binh_nuoc/status"
 #define TOPIC_WIFI "binh_nuoc/wifi"  // danh sách Wi-Fi đã biết (chỉ tên mạng, retain) cho mục Kết nối mạng
 #define WIFI_INFO_INTERVAL_MS 60000
-#define FW_VERSION "1.3.0"
+#define FW_VERSION "1.3.1"
 #define MQTT_KEEPALIVE_S 30
 #define MQTT_SOCKET_TIMEOUT_S 10
 #define MQTT_BUFFER_SIZE 1024  // JSON telemetry ~400 byte > mặc định 256 của PubSubClient
@@ -236,6 +236,11 @@ static uint32_t inaLastReadMs = 0, inaLastRetryMs = 0;
 static float voltageV = NAN, currentA = NAN, powerW = NAN;  // giá trị mới nhất (màn TFT)
 static double sumV = 0, sumI = 0, sumP = 0;                 // cộng dồn để lấy trung bình mỗi bản tin
 static uint16_t sumCount = 0;
+// VIN+ và VIN− đấu ngược (dòng chạy từ VIN− sang VIN+): INA219 đo ra dòng ÂM. Khi PTC bật mà dòng âm rõ rệt
+// vài lần liên tiếp thì tự đảo dấu (lưu NVS, còn sau khi khởi động lại); đấu lại đúng chiều thì tự bỏ.
+#define INA_REVERSE_READS 4   // 4 lần đọc liên tiếp (~1 s)
+static bool inaReversed = false;
+static uint8_t inaNegCount = 0, inaPosCount = 0;
 
 // --- DS18B20 ---
 static DeviceAddress dsAddr;
@@ -367,8 +372,9 @@ static void checkRelay(uint32_t now) {
   if (now - heaterChangedMs < RELAY_CHECK_DELAY_MS) return;
   const char *fault = "";
   if (inaOk && isValidNumber(currentA)) {
-    if (!heaterOn && currentA > RELAY_OFF_MAX_A) fault = "relay_stuck";
-    else if (heaterOn && currentA < RELAY_ON_MIN_A) fault = "no_current";
+    // Lấy trị tuyệt đối: lúc chưa kịp nhận ra đấu ngược, dòng âm lớn vẫn là có dòng.
+    if (!heaterOn && fabsf(currentA) > RELAY_OFF_MAX_A) fault = "relay_stuck";
+    else if (heaterOn && fabsf(currentA) < RELAY_ON_MIN_A) fault = "no_current";
   }
   if (strcmp(fault, relayFault) == 0) return;
   copyText(relayFault, sizeof(relayFault), fault);
@@ -477,6 +483,15 @@ static bool initIna219() {
   return true;
 }
 
+static void setInaReversed(bool on) {
+  inaReversed = on;
+  inaNegCount = inaPosCount = 0;
+  tankPrefs.putBool("inarev", on);
+  if (on) LOGI("INA219", "Dong am khi PTC bat: VIN+/VIN- dau nguoc, tu dao dau so do (nen dau lai: NO relay -> VIN+, VIN- -> PTC)");
+  else LOGI("INA219", "Dong da duong: VIN+/VIN- dung chieu, bo dao dau");
+  tftUiNotice(on ? "INA219 nguoc, da tu sua" : "INA219 da dung chieu", 6000);
+}
+
 static void serviceIna219(uint32_t now) {
   if (!inaOk) {
     if (now - inaLastRetryMs < SENSOR_RETRY_MS) return;
@@ -498,12 +513,24 @@ static void serviceIna219(uint32_t now) {
     LOGI("INA219", "Mat ket noi I2C");
     return;
   }
+  // Phát hiện đấu ngược theo số đo gốc, chỉ lúc PTC đang bật ổn định (lúc tắt dòng ≈ 0, không phân biệt được chiều).
+  if (heaterOn && now - heaterChangedMs >= RELAY_CHECK_DELAY_MS) {
+    if (i < -RELAY_ON_MIN_A) {
+      inaPosCount = 0;
+      if (inaNegCount < 255) inaNegCount++;
+    } else if (i > RELAY_ON_MIN_A) {
+      inaNegCount = 0;
+      if (inaPosCount < 255) inaPosCount++;
+    }
+    if (!inaReversed && inaNegCount >= INA_REVERSE_READS) setInaReversed(true);
+    else if (inaReversed && inaPosCount >= INA_REVERSE_READS) setInaReversed(false);
+  }
   voltageV = v;
-  currentA = i;
-  powerW = p;
+  currentA = inaReversed ? -i : i;
+  powerW = inaReversed ? fabsf(p) : p;
   sumV += v;
-  sumI += i;
-  sumP += p;
+  sumI += currentA;
+  sumP += powerW;
   sumCount++;
 }
 
@@ -1439,6 +1466,11 @@ void setup() {
   if (sensorToBottomCm < US_CAL_EMPTY_MIN_CM) {
     LOGI("BINH", "Moc binh rong %.1f cm khong hop ly, dung mac dinh %.1f cm: hay hieu chuan lai", sensorToBottomCm, SENSOR_TO_BOTTOM_CM);
     sensorToBottomCm = SENSOR_TO_BOTTOM_CM;
+  }
+  inaReversed = tankPrefs.getBool("inarev", false);
+  if (inaReversed) {
+    LOGI("INA219", "Dang tu dao dau dong (VIN+/VIN- dau nguoc tu lan truoc)");
+    tftUiNotice("INA219 nguoc, da tu sua", 6000);
   }
   coastS = constrain(tankPrefs.getFloat("coast", TARGET_COAST_DEFAULT_S), TARGET_COAST_MIN_S, TARGET_COAST_MAX_S);
   targetC = tankPrefs.getFloat("target", NAN);

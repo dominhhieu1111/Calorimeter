@@ -2,10 +2,10 @@
 
 Tải file `.apk` ở mục **Assets** bên dưới. Cần Android 7.0 trở lên và có Internet.
 
-**Có gì mới (v1.9.0)**
-- Nhiệt dung riêng c tính lại để sai số thấp nhất: bù nhiệt thất thoát, bỏ lúc dây đốt mới nóng, trừ nhiệt dung của bình (sau 2 lần đo với lượng nước khác nhau). Cách cũ vẫn hiện là "c thô".
-- Nhập lượng nước thủ công theo g, ml, lít… hoặc theo mực nước đo bằng thước (cm).
-- Bỏ hẳn phần HC-SR04 còn sót trên web.
+**Có gì mới (v1.10.0)**
+- Firmware 1.3.1: INA219 đấu ngược VIN+/VIN− thì tự đảo dấu dòng điện, không còn báo nhầm "PTC bật mà không có dòng".
+- Cảnh báo "PTC bật nhưng không có dòng" hướng dẫn đúng đường dây mới.
+- Giữ nguyên các thay đổi của v1.9.0: c hiệu chỉnh sai số thấp, nhập mực nước thủ công.
 
 **Cài đặt**
 1. Mở file `.apk` trên điện thoại.

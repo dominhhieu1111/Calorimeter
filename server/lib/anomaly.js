@@ -160,7 +160,7 @@ export function evaluateRules(samples, { now = Date.now(), mode = 'live' } = {})
     ina219: ['warning', 'Thiết bị báo mất INA219', 'ESP32 không đọc được điện áp/dòng điện.', 'Kiểm tra dây SDA (GPIO17), SCL (GPIO18) và nguồn 3V3 của INA219.'],
     level_sensor: ['info', 'Thiết bị báo mất HC-SR04', 'Không đo được mức nước.', 'Kiểm tra HC-SR04: VCC 3V3, TRIG → GPIO13, ECHO nối thẳng GPIO12.'],
     relay_stuck: ['critical', 'Relay không nhả', 'ESP32 đã tắt PTC nhưng INA219 vẫn đo được dòng qua PTC.', 'Ngắt nguồn PTC. Cấp VCC relay = 3V3 (rút jumper JD-VCC, JD-VCC = 5V), kiểm tra PTC nối vào NO chứ không phải NC.'],
-    no_current: ['warning', 'PTC bật nhưng không có dòng', 'Relay không đóng, PTC hở mạch hoặc INA219 không nằm trên đường cấp cho PTC.', 'Nghe tiếng "tách" của relay, đo thông mạch COM–NO, kiểm tra dây VIN−→COM và NO→PTC(+).'],
+    no_current: ['warning', 'PTC bật nhưng không có dòng', 'Relay không đóng, PTC hở mạch, hoặc dòng không đi qua INA219 (VIN+ và VIN− bị chập hay nối tắt).', 'Nghe tiếng "tách" của relay. Đi dây đúng: nguồn 12 V → COM → NO → VIN+ → VIN− → PTC → V−; VIN+ và VIN− không được chạm nhau.'],
   };
   if (mode === 'live' && DEVICE_ERRORS[last.error]) {
     const [severity, title, description, recommendation] = DEVICE_ERRORS[last.error];
