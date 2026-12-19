@@ -15,13 +15,20 @@
 import { isNum, mean, round } from './stats.js';
 import { WATER_C } from './heat.js';
 
-export const FIT_WINDOW_S = 60; // nửa cửa sổ tính dT/dt
-const STRIDE_S = 10; // khoảng cách giữa các điểm khớp
-const WARMUP_S = 150; // bỏ sau khi bật PTC
-const AFTER_OFF_S = 150; // bỏ sau khi tắt PTC
+export const FIT_WINDOW_S = 60; // nửa cửa sổ tính dT/dt (ngắn hơn thì nhiễu, C_bình lệch)
+const STRIDE_S = 5; // khoảng cách giữa các điểm khớp
+// Bỏ lúc dây đốt mới bật (nó đang tự nóng, nước chưa kịp nhận nhiệt): bỏ ít nhất 60 s, rồi chờ tới khi nước
+// thật sự nóng lên — tốc độ tăng nhiệt đạt nửa mức lí thuyết P/(m·4180) — mới lấy điểm (tối đa chờ 240 s).
+// Không biết khối lượng nước thì bỏ cố định 150 s.
+const MIN_WARMUP_S = 60;
+const MAX_WARMUP_S = 240;
+const WARMUP_S = 150;
+const AFTER_OFF_S = 120; // bỏ sau khi tắt PTC (dây đốt còn nhả nhiệt)
 const MAX_GAP_S = 30;
-const MIN_HEAT_POINTS = 6; // ≥ 1 phút đun ổn định
-const MIN_SPAN_C = 0.5; // nhiệt độ phải tăng ít nhất 0,5 °C trong đoạn dùng để khớp
+const MIN_HEAT_POINTS = 4; // ≥ 20 s đun ổn định
+const SETTLED_S = 300; // khớp đủ 5 phút ...
+const SETTLED_SPAN_C = 3; // ... và nhiệt độ tăng ≥ 3 °C thì kết quả hết là "tạm tính"
+const MIN_SPAN_C = 0.3; // nhiệt độ phải tăng ít nhất 0,3 °C trong đoạn dùng để khớp (DS18B20 bước 0,0625 °C)
 const MIN_MASS_SPREAD_G = 150;
 const C_MIN = 2000; // c hiệu chỉnh hợp lí phải nằm trong khoảng này
 const C_MAX = 12000; // các lần đo phải chênh khối lượng ít nhất 150 g mới tách được C_b
@@ -45,7 +52,7 @@ function lineAt(xs, ys, x0) {
 }
 
 // Các điểm (dT/dt, T − T₀, P có ích) của một lần đo. samples: mẫu của đúng một lần đo, theo thời gian.
-export function fitPoints(samples) {
+export function fitPoints(samples, { massG = null } = {}) {
   const list = samples.filter((s) => isNum(s.ts) && isNum(s.t) && isNum(s.p)).sort((a, b) => a.ts - b.ts);
   if (list.length < 10) return { points: [], t0: null };
   const t0 = isNum(list[0].t0) ? list[0].t0 : list[0].t;
@@ -57,6 +64,8 @@ export function fitPoints(samples) {
     segStart[k] = start;
   }
   const points = [];
+  const h0 = isNum(massG) && massG >= 50 ? (massG / 1000) * WATER_C : null; // nhiệt dung ước lượng để biết nước đã nóng lên chưa
+  const started = new Set(); // các đoạn bật PTC đã qua lúc khởi động
   let nextTs = -Infinity;
   let lo = 0;
   let hi = 0;
@@ -64,16 +73,21 @@ export function fitPoints(samples) {
     const c = list[k];
     if (c.ts < nextTs) continue;
     const on = heaterOf(c);
-    if (c.ts - segStart[k] < ((on ? WARMUP_S : AFTER_OFF_S) + FIT_WINDOW_S) * 1000) continue;
+    const since = (c.ts - segStart[k]) / 1000 - FIT_WINDOW_S; // giây từ lúc đổi trạng thái tới mép trái cửa sổ
+    if (since < (on ? (h0 ? MIN_WARMUP_S : WARMUP_S) : AFTER_OFF_S)) continue;
     while (list[lo].ts < c.ts - FIT_WINDOW_S * 1000) lo++;
     while (hi + 1 < list.length && list[hi + 1].ts <= c.ts + FIT_WINDOW_S * 1000) hi++;
     // Cửa sổ phải đủ hai phía, cùng một đoạn (không đổi trạng thái PTC, không mất dữ liệu).
     if (c.ts + FIT_WINDOW_S * 1000 - list[hi].ts > 4000 || segStart[hi] !== segStart[k]) continue;
     const win = list.slice(lo, hi + 1);
-    if (win.length < 15) continue;
+    if (win.length < 10) continue;
     const line = lineAt(win.map((s) => (s.ts - c.ts) / 1000), win.map((s) => s.t), 0);
     if (!line) continue;
     const pMean = mean(win.map((s) => s.p));
+    if (on && h0 && !started.has(segStart[k])) {
+      if (line.slope < (0.5 * pMean) / h0 && since < MAX_WARMUP_S) continue;
+      started.add(segStart[k]);
+    }
     // Nhiệt hơi nước mang đi trong cửa sổ (qv cộng dồn, J).
     const a = win[0];
     const b = win[win.length - 1];
@@ -141,7 +155,7 @@ export function fitHeatCapacity(points) {
     if (!(ss > 0) || !(sy > 0)) return null;
     const ratios = heat.map((q) => q.y / q.slope).sort((a, b) => a - b);
     const iqr = ratios[Math.floor(ratios.length * 0.75)] - ratios[Math.floor(ratios.length * 0.25)];
-    return { H: sy / ss, k: 0, roomOffsetC: null, r2: null, seH: iqr / Math.sqrt(heat.length), heatPoints: heat.length, coolPoints: cool };
+    return { H: sy / ss, k: 0, roomOffsetC: null, r2: null, seH: iqr / Math.sqrt(heat.length), heatPoints: heat.length, coolPoints: cool, spanC: Math.max(...temps) - Math.min(...temps) };
   }
   const tries = [use.map((q) => [q.slope, q.dT, 1]), use.map((q) => [q.slope, q.dT]), use.map((q) => [q.slope])];
   let fit = null;
@@ -174,6 +188,7 @@ export function fitHeatCapacity(points) {
     seH,
     heatPoints: heat.length,
     coolPoints: cool,
+    spanC: Math.max(...temps) - Math.min(...temps),
   };
 }
 
@@ -194,16 +209,18 @@ export function vesselFromRuns(runs) {
 
 // Kết quả cho thẻ năng lượng. massAvgG: khối lượng nước trung bình (đã trừ nửa lượng bay hơi).
 export function heatFitSummary(samples, { massAvgG = null, runs = [] } = {}) {
-  const { points } = fitPoints(samples);
+  const { points } = fitPoints(samples, { massG: massAvgG });
   const fit = fitHeatCapacity(points);
   const vessel = vesselFromRuns(runs);
   const base = {
     cFit: null, cFitErrPct: null, cFitUncert: null, heatCapJK: null, lossWK: null, vesselJK: vessel ? round(vessel.vesselJK, 0) : null,
     vesselRuns: vessel?.runs ?? 0, cTwoMass: vessel ? round(vessel.cTwoMass, 0) : null, fitR2: null, fitHeatPoints: fit?.heatPoints ?? 0,
-    fitCoolPoints: fit?.coolPoints ?? 0, fitReason: null,
+    fitCoolPoints: fit?.coolPoints ?? 0, fitReason: null, fitProvisional: null,
   };
   if (!fit) return { ...base, fitReason: points.length ? 'short' : 'no_data' };
-  const out = { ...base, heatCapJK: round(fit.H, 0), lossWK: round(fit.k, 3), fitR2: round(fit.r2, 3) };
+  // Mới đun ít (dưới 5 phút dữ liệu hoặc nhiệt độ tăng chưa tới 3 °C): kết quả còn đổi, hiện kèm chữ "tạm tính".
+  const provisional = fit.heatPoints * STRIDE_S < SETTLED_S || !(fit.spanC >= SETTLED_SPAN_C);
+  const out = { ...base, heatCapJK: round(fit.H, 0), lossWK: round(fit.k, 3), fitR2: round(fit.r2, 3), fitProvisional: provisional };
   if (!isNum(massAvgG) || massAvgG < 50) return { ...out, fitReason: 'no_mass' };
   const mKg = massAvgG / 1000;
   const c = (fit.H - (vessel?.vesselJK ?? 0)) / mKg;

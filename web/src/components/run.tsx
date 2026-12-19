@@ -153,7 +153,7 @@ export function RunCard({ data }: { data: Dashboard }) {
                 <div><dt>Q tỏa</dt><dd className="mono">{fmt(kJ(pt.qe), 3)} <small>kJ</small></dd></div>
                 <div><dt>Nước</dt><dd className="mono">{fmt(pt.massG ?? null, 0)} <small>g</small></dd></div>
                 <div><dt>Q thu</dt><dd className="mono">{fmt(kJ(pt.qw), 3)} <small>kJ</small></dd></div>
-                <div><dt>{isNum(pt.cFit) ? 'c hiệu chỉnh' : 'c thô'}</dt><dd className="mono">{fmt(isNum(pt.cFit) ? pt.cFit : pt.cw, 0)} <small>J/(kg·K)</small></dd></div>
+                <div><dt>{isNum(pt.cFit) ? (pt.cFitProvisional ? 'c hiệu chỉnh (tạm)' : 'c hiệu chỉnh') : 'c thô'}</dt><dd className="mono">{fmt(isNum(pt.cFit) ? pt.cFit : pt.cw, 0)} <small>J/(kg·K)</small></dd></div>
                 <div><dt>Sai số c</dt><dd className="mono">{fmt(isNum(pt.cFit) ? pt.cFitErrPct : cErr(pt.cw), 1)} <small>%</small></dd></div>
               </dl>
               <div className="run-actions">

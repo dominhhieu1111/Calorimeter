@@ -141,3 +141,13 @@ test('nhiệt độ lúc đầu vọt nhanh rồi chậm lại (nước nóng kh
   const r = heatFitSummary(s, { massAvgG: 500 });
   assert.ok(r.cFit === null || r.cFitErrPct > -10, `sai số ${r.cFitErrPct} %`);
 });
+
+test('c hiện sớm: khoảng 3–4 phút sau khi bật đã có c (tạm tính), đun đủ lâu thì hết tạm tính', () => {
+  const full = simulate({ massG: 500, lossWK: 0.4, coolS: 0 });
+  const at = (sec) => heatFitSummary(full.filter((x) => x.sec <= sec), { massAvgG: 500 });
+  const early = at(240);
+  assert.ok(isFinite(early.cFit), `4 phút: ${JSON.stringify(early)}`);
+  assert.equal(early.fitProvisional, true);
+  assert.ok(Math.abs(early.cFitErrPct) < 15, `4 phút sai số ${early.cFitErrPct} %`);
+  assert.equal(at(1200).fitProvisional, false);
+});

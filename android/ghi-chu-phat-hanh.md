@@ -2,10 +2,10 @@
 
 Tải file `.apk` ở mục **Assets** bên dưới. Cần Android 7.0 trở lên và có Internet.
 
-**Có gì mới (v1.11.0)**
-- Sửa lỗi c hiệu chỉnh ra sai số âm lớn khi mới đun (chưa tắt PTC để nguội): giờ c ổn định, không nhảy.
-- c hiệu chỉnh vô lý (ngoài 2000–12000 J/(kg·K)) thì không hiện, kèm gợi ý khuấy đều, đun lâu hơn.
-- INA219 đấu ngược VIN+/VIN− thì firmware 1.3.1 tự đảo dấu dòng điện.
+**Có gì mới (v1.12.0)**
+- c và sai số hiện sớm hơn: khoảng 3,5–4 phút sau khi bật PTC (trước đây hơn 5 phút), kèm chữ "tạm tính" tới khi đun đủ 5 phút và nhiệt độ tăng ≥ 3 °C.
+- Máy tự nhận lúc nước bắt đầu nóng lên để bỏ đúng đoạn dây đốt mới khởi động.
+- Giữ các sửa lỗi của v1.11.0: c hiệu chỉnh không còn ra sai số âm khi chưa có đoạn nguội.
 
 **Cài đặt**
 1. Mở file `.apk` trên điện thoại.

@@ -355,7 +355,7 @@ export class DashboardService {
     if (!isNum(m0)) return;
     const { startTs, samples } = this.currentRunSamples();
     if (!isNum(startTs)) return;
-    const fit = fitHeatCapacity(fitPoints(samples).points);
+    const fit = fitHeatCapacity(fitPoints(samples, { massG: m0 }).points);
     if (!fit || !(fit.r2 >= MIN_FIT_R2)) return;
     const ev = samples.at(-1)?.ev;
     const m = m0 - (isNum(ev) ? ev / 2 : 0);
@@ -500,6 +500,7 @@ export class DashboardService {
         cw: specificHeat(isNum(pick.qe) ? pick.qe - qv : null, mass, dT),
         cFit: fitAt.cFit,
         cFitErrPct: fitAt.cFitErrPct,
+        cFitProvisional: fitAt.fitProvisional,
         cwUIt: specificHeat(isNum(qUIt) ? qUIt - qv : null, mass, dT),
         evapG: round(ev, 1),
         qEvapJ: round(qv, 1),

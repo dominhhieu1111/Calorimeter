@@ -134,6 +134,7 @@ export interface Energy {
   fitHeatPoints?: number;
   fitCoolPoints?: number;
   fitReason?: 'no_data' | 'short' | 'no_mass' | 'unreliable' | null;
+  fitProvisional?: boolean | null; // mới đun ít: c còn thay đổi
   runSeconds: Num;
   kWhRun: Num;
   kWh24h: Num;
@@ -254,6 +255,7 @@ export interface RunInfo {
 
 export interface RunPointData {
   cFit?: Num; // c hiệu chỉnh tới mốc này (null khi chưa đủ dữ liệu)
+  cFitProvisional?: boolean | null;
   cFitErrPct?: Num;
   ts: number;
   sec: number;
