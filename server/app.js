@@ -245,6 +245,17 @@ export function createApp({ service, env = process.env, logger = console, distDi
     }
   });
 
+  // Bắt đầu lần đo mới (đã thay nước): tắt rồi bật lại PTC không tự sang lần mới nữa.
+  api.post('/runs/new', waterLimiter, (req, res, next) => {
+    try {
+      checkPin(req);
+      service.requestNewRun();
+      res.json({ ok: true });
+    } catch (err) {
+      next(err);
+    }
+  });
+
   // Xoá các lần đo đã lưu dùng để suy nhiệt dung bình (khi đổi bình hoặc dây đốt).
   api.post('/runs/reset', waterLimiter, (req, res, next) => {
     try {

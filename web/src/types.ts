@@ -133,6 +133,9 @@ export interface Energy {
   fitR2?: Num;
   fitHeatPoints?: number;
   fitCoolPoints?: number;
+  fitCoolUsed?: boolean; // đã dùng đoạn nguội để bù thất thoát
+  fitCoolRejected?: boolean; // đoạn nguội khớp kém: đang giữ kết quả đoạn đun
+  coolWaitSec?: Num; // PTC đã tắt: còn bao nhiêu giây mới dùng được đoạn nguội
   fitReason?: 'no_data' | 'short' | 'no_mass' | 'unreliable' | null;
   fitProvisional?: boolean | null; // mới đun ít: c còn thay đổi
   runSeconds: Num;

@@ -9,7 +9,7 @@ import { fitHeatCapacity, fitPoints, heatFitSummary } from './heatfit.js';
 import { specificHeat, WATER_C } from './heat.js';
 import { levelSummary } from './level.js';
 import { forecastTemperature } from './regression.js';
-import { mqttToSample, nextRun } from './run.js';
+import { mqttToSample, nextRun, startsNewRun } from './run.js';
 import { Simulator } from './simulator.js';
 import { isNum, mean, round } from './stats.js';
 
@@ -18,7 +18,7 @@ const ONLINE_SEC = 30;
 const CONTROL_FRESH_SEC = 10; // chỉ cho gửi lệnh khi mẫu cuối mới hơn 10 s
 const SERIES_FIELDS = ['t', 'p', 'u', 'i', 'v', 'h', 'd', 'cw'];
 const MAX_RUN_FITS = 8; // số lần đo đã xong giữ lại để suy nhiệt dung bình
-const MIN_FIT_R2 = 0.9; // lần đo khớp kém (nhiễu, mất dữ liệu) thì không lưu
+const MIN_FIT_R2 = 0.95; // lần đo khớp kém (nhiễu, mất dữ liệu, nước nguội không đều) thì không lưu (cùng ngưỡng với lib/heatfit.js)
 
 export class DashboardService {
   constructor({ store, simulate = 'off', now = () => Date.now(), rand = Math.random, logger = console }) {
@@ -35,6 +35,8 @@ export class DashboardService {
     this.startedAt = now();
     // MQTT: lần đo hiện tại, trạng thái broker/thiết bị, kết quả lệnh gần nhất.
     this.run = null;
+    this.forceNewRun = false; // người dùng bấm "Lần đo mới": bản tin kế tiếp bắt đầu lần đo mới
+    this.newRunOnHeat = false; // đã đổi lượng nước lúc PTC tắt: lần bật PTC tới là lần đo mới
     this.mqtt = { enabled: false, connected: false, deviceOnline: null, fw: null, statusAt: null };
     this.lastAck = null;
     this.wifi = null; // danh sách Wi-Fi thiết bị đã biết (binh_nuoc/wifi)
@@ -120,7 +122,12 @@ export class DashboardService {
 
   // g = null: bỏ số nhập tay, quay lại dùng thể tích HC-SR04.
   setWaterMass(g) {
-    if (g !== this.water.manualG) this.commitRunFit(); // lưu kết quả lần đo vừa rồi với khối lượng cũ
+    if (g !== this.water.manualG) {
+      this.commitRunFit(); // lưu kết quả lần đo vừa rồi với khối lượng cũ
+      // Đổi lượng nước lúc PTC đang tắt (đã thay nước): lần bật PTC tới là lần đo mới.
+      // Đang đun mà sửa số (nhập nhầm) thì vẫn là lần đo này.
+      if (this.run && !this.run.heater) this.newRunOnHeat = true;
+    }
     this.water.manualG = isNum(g) ? g : null;
     this.saveSettings();
     this.logger.info?.(`[water] ${isNum(g) ? `Khối lượng nước nhập tay: ${g} g` : 'Dùng thể tích HC-SR04'}`);
@@ -179,8 +186,14 @@ export class DashboardService {
   ingestMqtt(data) {
     const now = this.now();
     const prevStart = this.run?.startTs;
-    if (this.run && Boolean(data.heater_on) && !this.run.heater) this.commitRunFit(); // sắp sang lần đo mới
-    this.run = nextRun(this.run, data, now, { areaCm2: this.vessel.areaCm2, k: this.water.evapK });
+    const opts = { areaCm2: this.vessel.areaCm2, k: this.water.evapK, forceNew: this.forceNewRun, newOnHeat: this.newRunOnHeat };
+    const fresh = startsNewRun(this.run, data, now, opts);
+    if (fresh && this.run) this.commitRunFit(); // sắp sang lần đo mới: lưu kết quả lần cũ
+    this.run = nextRun(this.run, data, now, opts);
+    if (fresh) {
+      this.forceNewRun = false;
+      this.newRunOnHeat = false;
+    }
     if (prevStart !== undefined && this.run.startTs !== prevStart) this.water.endG = null; // lần đo mới: bỏ số cân của lần trước
     const stored = this.ingest(mqttToSample(data, this.vessel, this.run, now, this.water.manualG));
     this.mqtt.deviceOnline = true;
@@ -379,6 +392,11 @@ export class DashboardService {
       this.fitCache = { key, value: heatFitSummary(runSamples, { massAvgG: energy.massAvgG, runs }) };
     }
     return { ...energy, ...this.fitCache.value };
+  }
+
+  // Người dùng bấm "Lần đo mới" (đã thay nước, muốn đo lại từ đầu): bản tin kế tiếp của thiết bị bắt đầu lần mới.
+  requestNewRun() {
+    this.forceNewRun = true;
   }
 
   // Xoá các lần đo đã lưu (khi đổi bình, đổi dây đốt).

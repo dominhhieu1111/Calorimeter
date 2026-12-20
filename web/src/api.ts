@@ -56,6 +56,14 @@ export function setWaterMass(g: number | null, pin: string | null) {
   });
 }
 
+// Bắt đầu lần đo mới (đã thay nước). Tắt rồi bật lại PTC vẫn là cùng một lần đo.
+export function startNewRun(pin: string | null) {
+  return request<{ ok: true }>('/api/runs/new', {
+    method: 'POST',
+    headers: pin ? { 'X-Control-PIN': pin } : {},
+  });
+}
+
 export function setEndMass(g: number | null, pin: string | null) {
   return request<{ ok: true; water: { manualG: number | null; endG: number | null } }>('/api/water/end', {
     method: 'POST',

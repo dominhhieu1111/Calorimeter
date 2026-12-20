@@ -173,7 +173,7 @@ export function localReply(intent, ctx) {
     case 'run': {
       const run = ctx.run?.run;
       const pt = ctx.run?.point;
-      if (!run || !pt) return 'Chưa có lần đo nào. Mỗi lần bật PTC là bắt đầu một lần đo mới (t = 0).';
+      if (!run || !pt) return 'Chưa có lần đo nào. Bật PTC để bắt đầu (t = 0); tắt rồi bật lại vẫn là cùng lần đo, thay nước thì bấm "Lần đo mới".';
       return `Lần đo hiện tại bắt đầu lúc ${clock(run.startTs)}, đã chạy ${duration(run.durationSec)}, PTC bật ${duration(run.onSec ?? pt.onSec)}${tag}. ` +
         `Ū = ${f(pt.avgU, 2)} V, Ī = ${f(pt.avgI, 3)} A → Q = Ū·Ī·t = ${f(kJ(pt.qUIt), 2)} kJ; Q tỏa = ${f(kJ(pt.qe), 2)} kJ; ` +
         `ΔT = ${f(pt.dT, 2)} °C. Muốn lấy số liệu tại một mốc cụ thể, mở trang Thí nghiệm → Khung thời gian chạy.`;
@@ -341,7 +341,7 @@ CÁCH TRẢ LỜI
 - Nếu nguồn số liệu là MÔ PHỎNG và có dẫn số, ghi ngắn "(số liệu mô phỏng)". Không cần nhắc khi chỉ giải thích kiến thức.
 
 KIẾN THỨC
-- Q tỏa = tổng P·Δt theo thời gian (J). Q thu = m·c·(T − T0), c chuẩn của nước 4180 J/(kg·K). c đo = Q tỏa/(m·ΔT), sai số = (c đo − 4180)/4180. T0 là nhiệt độ lúc bật PTC; mỗi lần bật PTC là một lần đo mới.
+- Q tỏa = tổng P·Δt theo thời gian (J). Q thu = m·c·(T − T0), c chuẩn của nước 4180 J/(kg·K). c đo = Q tỏa/(m·ΔT), sai số = (c đo − 4180)/4180. T0 là nhiệt độ lúc bắt đầu lần đo. Tắt PTC rồi bật lại vẫn là cùng một lần đo (Q, ΔT, c cộng tiếp); lần đo mới khi bấm "Lần đo mới" trên trang Thí nghiệm, khi đổi lượng nước lúc PTC tắt rồi bật lại, hoặc khi PTC tắt quá 15 phút. Tắt PTC thì c vẫn hiện (giữ theo đoạn đun), khoảng 5 phút sau thì bù thêm thất thoát từ đoạn nguội.
 - Vì sao c đo thường LỚN hơn 4180: phép đo coi toàn bộ nhiệt dây đốt tỏa ra đều làm nóng nước, nhưng thực tế một phần làm nóng vỏ bình, dây đốt, đầu dò và thất thoát ra không khí. Q tỏa tính vào nhiều hơn nhiệt nước thật sự nhận, nên c đo lớn hơn. Đun càng lâu, công suất càng nhỏ, nước càng nóng so với phòng thì lệch càng nhiều.
 - c đo cũng lớn bất thường khi: nhập khối lượng nước nhỏ hơn thực tế, ΔT còn nhỏ, hoặc xem sau khi đã tắt PTC lâu (nước nguội đi làm ΔT giảm mà Q tỏa giữ nguyên). Nên đọc c đo lúc đang đun hoặc ngay khi vừa tắt.
 - c đo NHỎ hơn 4180 khi: nhập khối lượng nước lớn hơn thực tế, đầu dò quá gần dây đốt, hoặc mất kết nối nên thiếu một phần Q tỏa.

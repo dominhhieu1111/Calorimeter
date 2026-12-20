@@ -1,20 +1,33 @@
 // Chuyển bản tin MQTT của ESP32 sang mẫu của dashboard và tự tính năng lượng.
 // Firmware MQTT chỉ gửi U, I, P, T, mức nước; server tính Q tỏa = ∫P·dt, Q thu = m·c·(T − T₀)
-// và nhiệt dung riêng đo được c đo = Q tỏa / (m·ΔT). Mỗi lần PTC chuyển TẮT → BẬT là bắt đầu một lần đo mới.
+// và nhiệt dung riêng đo được c đo = Q tỏa / (m·ΔT).
+// Tắt PTC giữa chừng (để khuấy, xem số) rồi bật lại vẫn là cùng một lần đo: Q tỏa, ΔT, c cộng tiếp.
+// Lần đo mới bắt đầu khi: người dùng bấm "Lần đo mới" (opts.forceNew), hoặc PTC bật lại sau khi đã đổi
+// khối lượng nước (opts.newOnHeat), hoặc PTC bật lại sau khi tắt quá NEW_RUN_OFF_MS (coi như đã thay nước).
 import { evapRate, latentHeat } from './evaporation.js';
 import { specificHeat, WATER_C } from './heat.js';
 import { isNum, round } from './stats.js';
 
 const MAX_GAP_MS = 30000; // mất dữ liệu lâu hơn thì không tích phân qua khoảng trống
+export const NEW_RUN_OFF_MS = 15 * 60000; // PTC tắt lâu hơn thế rồi bật lại: lần đo mới
 
-// opts.areaCm2: diện tích mặt nước, opts.k: hệ số bay hơi (lib/evaporation.js).
+// Bản tin này có bắt đầu lần đo mới không (để lưu kết quả lần cũ trước).
+export function startsNewRun(run, data, now, opts = {}) {
+  if (!run || opts.forceNew) return true;
+  const heater = Boolean(data.heater_on);
+  if (!heater || run.heater) return false;
+  if (opts.newOnHeat) return true;
+  return isNum(run.offTs) && now - run.offTs > NEW_RUN_OFF_MS;
+}
+
+// opts.areaCm2: diện tích mặt nước, opts.k: hệ số bay hơi (lib/evaporation.js); opts.forceNew, opts.newOnHeat: xem trên.
 export function nextRun(run, data, now, opts = {}) {
   const t = isNum(data.temperature_c) ? data.temperature_c : null;
   const p = isNum(data.power_w) ? Math.max(0, data.power_w) : 0;
   const heater = Boolean(data.heater_on);
 
-  if (!run || (heater && !run.heater)) {
-    return { startTs: now, t0: t, qe: 0, onMs: 0, lastTs: now, lastP: p, heater, lastT: t, evapKg: 0, qEvap: 0 };
+  if (startsNewRun(run, data, now, opts)) {
+    return { startTs: now, t0: t, qe: 0, onMs: 0, lastTs: now, lastP: p, heater, lastT: t, evapKg: 0, qEvap: 0, offTs: heater ? null : now };
   }
   const dt = now - run.lastTs;
   const valid = dt > 0 && dt <= MAX_GAP_MS;
@@ -32,7 +45,9 @@ export function nextRun(run, data, now, opts = {}) {
     evapKg += dm;
     qEvap += dm * latentHeat(tw);
   }
-  return { ...run, t0, qe, onMs, lastTs: now, lastP: p, heater, lastT: isNum(t) ? t : run.lastT, evapKg, qEvap };
+  // Lúc PTC tắt (để biết đã tắt bao lâu khi bật lại).
+  const offTs = heater ? null : run.heater || !isNum(run.offTs) ? now : run.offTs;
+  return { ...run, t0, qe, onMs, lastTs: now, lastP: p, heater, lastT: isNum(t) ? t : run.lastT, evapKg, qEvap, offTs };
 }
 
 // manualG: khối lượng nước người dùng tự nhập (g), có thì dùng thay thể tích HC-SR04 để tính Q thu, c đo.

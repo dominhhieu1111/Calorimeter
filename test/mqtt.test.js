@@ -33,14 +33,14 @@ test('parseDataMessage + validateControl', () => {
   assert.equal(validateControl({ cmd: 'set_target', value: 95 }).error, 'invalid_value');
 });
 
-test('nextRun + mqttToSample: tự tính Q tỏa, Q thu, hiệu suất, lần đo mới khi PTC bật', () => {
+test('nextRun + mqttToSample: tự tính Q tỏa, Q thu, hiệu suất, lần đo mới khi bật PTC sau khi thay nước', () => {
   const T0 = 1_000_000;
   const base = { device_id: 'd', voltage_v: 12, current_a: 3.5, level_pct: 80, rssi: -60, heater_enabled: true, error: null, safety: null };
   let run = nextRun(null, { ...base, heater_on: false, power_w: 0, temperature_c: 25 }, T0);
   assert.equal(run.qe, 0);
 
-  // PTC bật → lần đo mới, T0 = 30 °C.
-  run = nextRun(run, { ...base, heater_on: true, power_w: 42, temperature_c: 30 }, T0 + 2000);
+  // Đã nhập lượng nước mới, PTC bật → lần đo mới, T0 = 30 °C.
+  run = nextRun(run, { ...base, heater_on: true, power_w: 42, temperature_c: 30 }, T0 + 2000, { newOnHeat: true });
   assert.equal(run.startTs, T0 + 2000);
   assert.equal(run.t0, 30);
   // 100 s ở 42 W (mẫu cách nhau 10 s) → 4200 J.
@@ -263,4 +263,50 @@ test('lệnh Wi-Fi: wifi_scan không có value, wifi_connect cần tên mạng h
   assert.equal(validateControl({ cmd: 'wifi_connect', value: 'x'.repeat(33) }).ok, false);
   assert.equal(validateControl({ cmd: 'wifi_connect', value: 5 }).ok, false);
   assert.equal(validateControl({ cmd: 'wifi_connect', value: 'Siro', pass: '123' }).ok, false);
+});
+
+test('tắt PTC rồi bật lại vẫn là cùng lần đo; lần mới khi bấm "Lần đo mới", đổi lượng nước hoặc tắt quá 15 phút', () => {
+  let clock = 7_000_000;
+  const svc = new DashboardService({ store: new SampleStore(), simulate: 'off', now: () => clock, logger: quiet }).start();
+  const base = { device_id: 'd', rssi: -60, heater_enabled: true, error: null, safety: null, voltage_v: 12, current_a: 3 };
+  const feed = (on, n, t) => {
+    for (let k = 0; k < n; k++) {
+      svc.ingestMqtt({ ...base, heater_on: on, power_w: on ? 36 : 0, temperature_c: t });
+      clock += 10000;
+    }
+  };
+  feed(true, 6, 30); // 60 s bật: 2160 J
+  const start = svc.runPoint().run.startTs;
+  feed(false, 12, 32); // tắt 2 phút để khuấy
+  feed(true, 6, 33); // bật lại
+  const r = svc.runPoint();
+  assert.equal(r.run.startTs, start);
+  assert.equal(r.point.t0, 30);
+  assert.ok(r.point.qe > 3500, `Q cộng tiếp cả hai đoạn bật: ${r.point.qe}`); // một đoạn chỉ khoảng 2000 J
+
+  // Đổi lượng nước lúc đang đun (sửa nhập nhầm): vẫn lần này.
+  svc.setWaterMass(500);
+  feed(true, 1, 33.5);
+  assert.equal(svc.runPoint().run.startTs, start);
+  // Tắt, đổi lượng nước (thay nước), bật lại: lần mới.
+  feed(false, 2, 33);
+  svc.setWaterMass(800);
+  feed(false, 1, 25);
+  assert.equal(svc.runPoint().run.startTs, start);
+  feed(true, 1, 25);
+  const second = svc.runPoint().run.startTs;
+  assert.ok(second > start);
+  assert.equal(svc.runPoint().point.t0, 25);
+
+  // Tắt quá 15 phút rồi bật lại: lần mới.
+  feed(false, 95, 24);
+  feed(true, 1, 24);
+  const third = svc.runPoint().run.startTs;
+  assert.ok(third > second);
+
+  // Bấm "Lần đo mới": bản tin kế tiếp bắt đầu lần mới ngay, kể cả khi PTC đang bật.
+  svc.requestNewRun();
+  feed(true, 1, 26);
+  assert.ok(svc.runPoint().run.startTs > third);
+  assert.equal(svc.runPoint().point.t0, 26);
 });

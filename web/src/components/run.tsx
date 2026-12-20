@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ApiError, fetchRunPoint } from '../api';
+import { ApiError, fetchRunPoint, startNewRun } from '../api';
+import { readPin, savePin } from '../pin';
 import { fmt, fmtDuration, isNum } from '../format';
 import type { Dashboard, Num, RunPoint, RunPointData } from '../types';
 import { Icon } from './Icon';
@@ -87,7 +88,7 @@ export function RunCard({ data }: { data: Dashboard }) {
   const duration = run?.durationSec ?? 0;
   const shown = follow ? duration : Math.min(sel, duration);
 
-  // Lần đo mới (PTC vừa bật lại): quay về theo dõi mốc mới nhất.
+  // Lần đo mới (bấm "Lần đo mới", hoặc bật PTC sau khi thay nước): quay về theo dõi mốc mới nhất.
   const runKey = run ? Math.round(run.startTs / 1000) : null;
   useEffect(() => {
     setFollow(true);
@@ -106,11 +107,34 @@ export function RunCard({ data }: { data: Dashboard }) {
 
   const heaterLabel = run?.heater == null ? null : run.heater ? 'PTC ĐANG BẬT' : 'PTC ĐÃ TẮT';
 
+  // Tắt rồi bật lại PTC vẫn là cùng một lần đo; thay nước thì bấm nút này (hoặc nhập lượng nước mới).
+  const [newMsg, setNewMsg] = useState<string | null>(null);
+  async function newRun() {
+    if (!window.confirm('Bắt đầu lần đo mới? Q tỏa, ΔT và c sẽ tính lại từ đầu.')) return;
+    let pin = readPin();
+    if (data.meta.control.requiresPin && !pin) {
+      pin = window.prompt('Nhập mã PIN')?.trim() || null;
+      if (!pin) return;
+    }
+    try {
+      await startNewRun(pin);
+      if (pin) savePin(pin);
+      setNewMsg('Đã bắt đầu lần đo mới.');
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'invalid_control_pin') savePin(null);
+      setNewMsg(err instanceof ApiError ? err.message : 'Không gửi được.');
+    }
+  }
+
   return (
     <Card id="khung-thoi-gian" title="Khung thời gian chạy" icon="target" className="span-12 run-card"
-      actions={heaterLabel && <span className={`tag ${run?.heater ? 'tag--warning' : ''}`}>{heaterLabel}</span>}>
+      actions={<>
+        {heaterLabel && <span className={`tag ${run?.heater ? 'tag--warning' : ''}`}>{heaterLabel}</span>}
+        {run && <button type="button" className="btn btn--small btn--ghost" onClick={newRun}>Lần đo mới</button>}
+      </>}>
       <WaterForm data={data} className="water-row" />
       <EndMassForm data={data} className="water-row" />
+      {newMsg && <p className="water-note" role="status" aria-live="polite">{newMsg}</p>}
 
       {!run ? (
         <div className="empty"><Icon name="info" /> {error ?? 'Chưa có lần đo nào. Bật PTC để bắt đầu.'}</div>

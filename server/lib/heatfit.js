@@ -29,6 +29,10 @@ const MIN_HEAT_POINTS = 4; // ≥ 20 s đun ổn định
 const SETTLED_S = 300; // khớp đủ 5 phút ...
 const SETTLED_SPAN_C = 3; // ... và nhiệt độ tăng ≥ 3 °C thì kết quả hết là "tạm tính"
 const MIN_SPAN_C = 0.3; // nhiệt độ phải tăng ít nhất 0,3 °C trong đoạn dùng để khớp (DS18B20 bước 0,0625 °C)
+const MIN_COOL_POINTS = 10; // đủ điểm nguội mới khớp được thất thoát k
+const MIN_COOL_R2 = 0.95; // khớp cả đoạn nguội kém hơn thế (nước nguội không đều, vừa khuấy) thì giữ kết quả đoạn đun
+// Tắt PTC xong bao lâu thì có đủ điểm nguội: bỏ AFTER_OFF_S, cửa sổ ±FIT_WINDOW_S, rồi MIN_COOL_POINTS điểm cách STRIDE_S.
+export const COOL_READY_S = AFTER_OFF_S + 2 * FIT_WINDOW_S + (MIN_COOL_POINTS - 1) * STRIDE_S;
 const MIN_MASS_SPREAD_G = 150;
 const C_MIN = 2000; // c hiệu chỉnh hợp lí phải nằm trong khoảng này
 const C_MAX = 12000; // các lần đo phải chênh khối lượng ít nhất 150 g mới tách được C_b
@@ -149,7 +153,7 @@ export function fitHeatCapacity(points) {
   // lúc đầu vọt nhanh rồi chậm lại, khớp k từ đó sẽ ra k lớn vô lý và c âm. Khi đó lấy H = ΣP/Σ(dT/dt)
   // (tức nhiệt lượng chia độ tăng nhiệt độ sau 150 s khởi động), coi k = 0: c còn lệch dương do thất thoát
   // nhưng ổn định, không nhảy. Có ≥ 10 điểm nguội mới khớp đủ H, k và nhiệt độ phòng.
-  if (cool < 10) {
+  if (cool < MIN_COOL_POINTS) {
     const sy = heat.reduce((a, q) => a + q.y, 0);
     const ss = heat.reduce((a, q) => a + q.slope, 0);
     if (!(ss > 0) || !(sy > 0)) return null;
@@ -208,14 +212,42 @@ export function vesselFromRuns(runs) {
 }
 
 // Kết quả cho thẻ năng lượng. massAvgG: khối lượng nước trung bình (đã trừ nửa lượng bay hơi).
+// Sau khi tắt PTC, c vẫn hiện liên tục: chưa đủ điểm nguội thì giữ kết quả đoạn đun (coolWaitSec: còn bao lâu
+// mới dùng đoạn nguội); có đủ điểm nguội nhưng khớp kém (nước nguội không đều, vừa khuấy) thì cũng giữ kết quả
+// đoạn đun thay vì để c nhảy, âm hoặc mất (fitCoolRejected).
 export function heatFitSummary(samples, { massAvgG = null, runs = [] } = {}) {
   const { points } = fitPoints(samples, { massG: massAvgG });
-  const fit = fitHeatCapacity(points);
   const vessel = vesselFromRuns(runs);
+  const vesselJK = vessel?.vesselJK ?? 0;
+  const mOk = isNum(massAvgG) && massAvgG >= 50;
+  let fit = fitHeatCapacity(points);
+  const coolPoints = points.filter((q) => !q.on && isNum(q.slope)).length;
+  let coolRejected = false;
+  if (coolPoints >= MIN_COOL_POINTS) {
+    const cTry = fit && mOk ? (fit.H - vesselJK) / (massAvgG / 1000) : null;
+    const bad = !fit || !(fit.r2 >= MIN_COOL_R2) || !(fit.k > 0) || (isNum(cTry) && !(cTry >= C_MIN && cTry <= C_MAX));
+    if (bad) {
+      const heatOnly = fitHeatCapacity(points.filter((q) => q.on));
+      if (heatOnly) {
+        fit = { ...heatOnly, coolPoints };
+        coolRejected = true;
+      }
+    }
+  }
+  // PTC đang tắt mà chưa dùng được đoạn nguội: còn bao nhiêu giây.
+  const list = samples.filter((s) => isNum(s.ts)).sort((a, b) => a.ts - b.ts);
+  let coolWaitSec = null;
+  const lastS = list.at(-1);
+  if (lastS && !heaterOf(lastS) && list.some(heaterOf) && !(coolPoints >= MIN_COOL_POINTS)) {
+    let k = list.length - 1;
+    while (k > 0 && !heaterOf(list[k - 1])) k--;
+    coolWaitSec = Math.max(0, Math.round(COOL_READY_S - (lastS.ts - list[k].ts) / 1000));
+  }
   const base = {
     cFit: null, cFitErrPct: null, cFitUncert: null, heatCapJK: null, lossWK: null, vesselJK: vessel ? round(vessel.vesselJK, 0) : null,
     vesselRuns: vessel?.runs ?? 0, cTwoMass: vessel ? round(vessel.cTwoMass, 0) : null, fitR2: null, fitHeatPoints: fit?.heatPoints ?? 0,
-    fitCoolPoints: fit?.coolPoints ?? 0, fitReason: null, fitProvisional: null,
+    fitCoolPoints: coolPoints, fitCoolUsed: Boolean(fit) && !coolRejected && coolPoints >= MIN_COOL_POINTS,
+    fitCoolRejected: coolRejected, coolWaitSec, fitReason: null, fitProvisional: null,
   };
   if (!fit) return { ...base, fitReason: points.length ? 'short' : 'no_data' };
   // Mới đun ít (dưới 5 phút dữ liệu hoặc nhiệt độ tăng chưa tới 3 °C): kết quả còn đổi, hiện kèm chữ "tạm tính".

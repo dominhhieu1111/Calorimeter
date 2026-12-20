@@ -102,7 +102,8 @@ Cần `secrets.h` thật mới biên dịch được (thiếu thì `#error "Chua
 
 - `lib/mqtt.js`: nối EMQX, làm sạch bản tin data/status/wifi (chỉ giữ trường đã biết), `validateControl`
   (chỉ khoá `cmd`/`value`). `index.js` nối bridge → `service`.
-- `lib/run.js`: mỗi lần PTC chuyển TẮT → BẬT là một **lần đo** mới; Q tỏa = ∫P·dt (bỏ qua khoảng mất dữ liệu > 30 s).
+- `lib/run.js`: tắt PTC rồi bật lại vẫn là cùng **lần đo** (Q, ΔT, c cộng tiếp); lần đo mới khi bấm "Lần đo mới" (`POST /api/runs/new`),
+  khi đổi khối lượng nước lúc PTC tắt rồi bật lại, hoặc PTC tắt quá 15 phút (`NEW_RUN_OFF_MS`). Q tỏa = ∫P·dt (bỏ qua khoảng mất dữ liệu > 30 s).
 - `lib/heat.js`: **c đo = Q tỏa / (m·ΔT)**, `WATER_C = 4180`, chỉ tính khi ΔT ≥ 0,5 °C và nước ≥ 50 ml;
   sai số δ = (c − 4180)/4180. (Hiệu suất H đã bỏ, thay bằng c đo.)
 - `lib/heatfit.js` (**c hiệu chỉnh**, hiện chính trên web, app, trợ lý): khớp bình phương tối thiểu P − P_bay hơi = H·dT/dt + k·(T − T₀) (+ hằng số khi có
@@ -112,7 +113,8 @@ Cần `secrets.h` thật mới biên dịch được (thiếu thì `#error "Chua
   C_bình (nhiệt dung bình + dây đốt) suy từ các lần đo đã lưu `runFits` (settings.json, tối đa 8, R² ≥ 0,9) với khối lượng
   chênh ≥ 150 g: H = c·m + C_bình. Lưu lần đo khi đổi khối lượng nước hoặc khi PTC bật lần mới; `POST /api/runs/reset` xoá.
   Chưa có đoạn nguội (< 10 điểm sau khi tắt PTC) thì không khớp k (nước nóng không đều làm ra k lớn, c âm): H = ΣP/Σ(dT/dt),
-  k = 0, không lưu vào `runFits`. c ngoài 2000–12000 → `fitReason: unreliable`, web dùng c thô. Cách cũ Q/(m·ΔT) vẫn hiện là "c thô".
+  k = 0, không lưu vào `runFits`. Tắt PTC: c giữ theo đoạn đun, `coolWaitSec` đếm ngược tới lúc đủ điểm nguội (~285 s);
+  khớp cả đoạn nguội mà R² < 0,95, k ≤ 0 hoặc c ngoài khoảng thì giữ kết quả đoạn đun (`fitCoolRejected`). c ngoài 2000–12000 → `fitReason: unreliable`, web dùng c thô. Cách cũ Q/(m·ΔT) vẫn hiện là "c thô".
 - `lib/evaporation.js`: ước tính nước bay hơi theo thời gian thực ṁ = K·A·(x_s(T nước) − x_kk) (x: độ ẩm tuyệt đối,
   không khí lấy theo T₀ với 60 % ẩm), nhiệt hơi mang đi L(T) = 2,501·10⁶ − 2370·T. `run.js` cộng dồn `ev` (g), `qv` (J);
   **c đo = (Q tỏa − Q bay hơi) / (m_tb·ΔT)**, m_tb = m đầu − Δm/2. Nhập khối lượng cân lại sau khi đun (`POST /api/water/end`,
@@ -136,7 +138,7 @@ markdown đậm/mã). Giao diện đã lược bớt chữ thừa — giữ gọ
 
 ```
 npm ci            # cài
-npm test          # 76 test
+npm test          # 79 test
 npm run typecheck
 npm run build     # typecheck + vite build ra dist/
 npm start         # chạy server (SIMULATE=on để chạy dữ liệu giả)

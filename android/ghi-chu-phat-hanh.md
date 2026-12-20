@@ -2,10 +2,10 @@
 
 Tải file `.apk` ở mục **Assets** bên dưới. Cần Android 7.0 trở lên và có Internet.
 
-**Có gì mới (v1.12.0)**
-- c và sai số hiện sớm hơn: khoảng 3,5–4 phút sau khi bật PTC (trước đây hơn 5 phút), kèm chữ "tạm tính" tới khi đun đủ 5 phút và nhiệt độ tăng ≥ 3 °C.
-- Máy tự nhận lúc nước bắt đầu nóng lên để bỏ đúng đoạn dây đốt mới khởi động.
-- Giữ các sửa lỗi của v1.11.0: c hiệu chỉnh không còn ra sai số âm khi chưa có đoạn nguội.
+**Có gì mới (v1.13.0)**
+- Tắt PTC giữa chừng (để khuấy, xem số) rồi bật lại vẫn là cùng một lần đo: Q tỏa, ΔT và c cộng tiếp, không tính lại từ đầu.
+- Lần đo mới khi bấm nút **Lần đo mới** (trang Thí nghiệm), khi nhập lượng nước mới lúc PTC tắt rồi bật lại, hoặc khi PTC tắt quá 15 phút.
+- Tắt PTC thì c vẫn hiện: giữ theo đoạn đun, có đếm ngược khoảng 5 phút tới lúc bù thêm thất thoát từ đoạn nguội. Đoạn nguội khớp kém (nước nguội không đều) thì giữ c của đoạn đun, không còn nhảy âm hay mất.
 
 **Cài đặt**
 1. Mở file `.apk` trên điện thoại.

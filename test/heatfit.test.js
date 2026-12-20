@@ -151,3 +151,31 @@ test('c hiện sớm: khoảng 3–4 phút sau khi bật đã có c (tạm tính
   assert.ok(Math.abs(early.cFitErrPct) < 15, `4 phút sai số ${early.cFitErrPct} %`);
   assert.equal(at(1200).fitProvisional, false);
 });
+
+test('tắt PTC: c vẫn hiện liên tục (giữ theo đoạn đun, có thời gian chờ), sau đó dùng đoạn nguội', () => {
+  const s = simulate({ massG: 800, lossWK: 0.5, heatS: 1200, coolS: 900 });
+  const at = (sec) => heatFitSummary(s.filter((x) => x.sec <= sec), { massAvgG: 800 });
+  const before = at(1200);
+  const justOff = at(1260);
+  assert.ok(isFinite(justOff.cFit), 'vừa tắt vẫn có c');
+  assert.equal(justOff.cFit, before.cFit);
+  assert.ok(justOff.coolWaitSec > 200 && justOff.coolWaitSec < 260, `chờ ${justOff.coolWaitSec} s`);
+  const later = at(1800);
+  assert.equal(later.coolWaitSec, null);
+  assert.equal(later.fitCoolUsed, true);
+  assert.ok(Math.abs(later.cFitErrPct) < Math.abs(before.cFitErrPct), `${later.cFitErrPct} % so với ${before.cFitErrPct} %`);
+});
+
+test('đoạn nguội khớp kém (nước nguội không đều): giữ c của đoạn đun, không nhảy âm', () => {
+  // Đầu dò nằm trong lớp nước nóng lúc đun (đọc cao hơn 2 °C), tắt PTC thì lớp nóng tan dần.
+  const s = simulate({ massG: 1000, lossWK: 0.5, heatS: 1500, coolS: 900, powerW: 36 }).map((x) => ({
+    ...x, t: x.t + (x.heater ? 2 * Math.min(1, x.sec / 300) : 2 * Math.exp(-(x.sec - 1500) / 150)),
+  }));
+  const heatOnly = heatFitSummary(s.filter((x) => x.sec <= 1500), { massAvgG: 1000 });
+  for (const sec of [1700, 1900, 2100, 2400]) {
+    const r = heatFitSummary(s.filter((x) => x.sec <= sec), { massAvgG: 1000 });
+    assert.ok(isFinite(r.cFit), `${sec} s: ${JSON.stringify(r)}`);
+    assert.ok(r.cFitErrPct > -10, `${sec} s: sai số ${r.cFitErrPct} %`);
+    if (r.fitCoolRejected) assert.equal(r.cFit, heatOnly.cFit);
+  }
+});

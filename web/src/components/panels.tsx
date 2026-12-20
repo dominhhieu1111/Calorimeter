@@ -220,8 +220,10 @@ function fitHint(e: Energy): string {
   if (e.fitReason === 'no_mass') return 'Nhập lượng nước đã cân để tính c.';
   if (e.fitReason === 'unreliable') return 'Số liệu lần này chưa khớp (nước nóng không đều hoặc mất dữ liệu): khuấy đều, đun lâu hơn.';
   if (!isNum(e.cFit)) return 'Đun ổn định ít nhất 4 phút, nhiệt độ tăng ≥ 0,5 °C thì có c hiệu chỉnh.';
+  if (isNum(e.coolWaitSec)) return `Đã tắt PTC: c giữ theo đoạn đun, khoảng ${fmtDuration(e.coolWaitSec)} nữa sẽ bù thêm thất thoát từ đoạn nguội.`;
+  if (e.fitCoolRejected) return 'Đoạn nguội chưa khớp (nước nguội không đều): c giữ theo đoạn đun. Khuấy đều rồi đo tiếp.';
   if (e.fitProvisional) return 'Tạm tính: đun thêm (đủ 5 phút, nhiệt độ tăng ≥ 3 °C) thì kết quả ổn định.';
-  if (!e.fitCoolPoints) return 'Tắt PTC rồi để đo tiếp 5 phút: đoạn nguội giúp bù thất thoát chính xác hơn.';
+  if (!e.fitCoolUsed) return 'Tắt PTC rồi để đo tiếp 5 phút: đoạn nguội giúp bù thất thoát chính xác hơn.';
   if (!isNum(e.vesselJK)) return 'Đun thêm một lần với lượng nước chênh ≥ 150 g để trừ nhiệt dung của bình.';
   return 'Đã bù thất thoát, bỏ lúc dây đốt mới nóng và trừ nhiệt dung bình.';
 }
