@@ -45,7 +45,58 @@ export interface ControlMeta {
   missing?: MissingInput[]; // chỉ số còn thiếu nên chưa bật được PTC
 }
 
-export type MissingInput = 'mass' | 'temp' | 'power';
+export type MissingInput = 'mass' | 'vessel' | 'temp' | 'power' | 'calibration' | 'equilibrium';
+
+export type RunMode = 'measure' | 'calibrate'; // đo c nước | hiệu chuẩn bình
+
+// Kết quả hiệu chuẩn bình đã lưu (server/lib/calorimetry.js).
+export interface Calibration {
+  cb: number; // J/(kg·K)
+  Cb: number; // J/K
+  k: number; // W/K
+  mb: number; // g
+  mn: number; // g nước lúc hiệu chuẩn
+  at: number;
+  noLoss?: boolean; // nước chưa thấy nguội nên coi k = 0
+}
+
+export interface Calorimeter {
+  mode: RunMode;
+  vesselG: Num;
+  roomC: Num; // null: lấy T₀
+  thresholdC: number;
+  holdSec: number;
+  saved: Calibration | null;
+  failed: { reason: string; at: number; clipped: boolean } | null;
+  stage: 'waiting' | 'ready' | 'heating' | 'cooling' | 'done';
+  eq: { ready: boolean; changeC: Num; heldSec: number; t0: Num };
+  coolLeftSec: Num;
+}
+
+export type CalorimeterPatch = Partial<Pick<Calorimeter, 'mode' | 'vesselG' | 'roomC' | 'thresholdC' | 'holdSec'>>;
+
+// Q tỏa = Q nước thu + Q bình thu + Q mất ra môi trường: một công thức cho mọi ô.
+export interface Balance {
+  mode: RunMode;
+  phase: 'idle' | 'heating' | 'cooling' | 'done';
+  done: boolean;
+  provisional: boolean;
+  reason: string | null; // vì sao chưa có kết quả
+  qToaJ: Num;
+  qWaterJ: Num;
+  qVesselJ: Num;
+  qLossJ: Num;
+  dT: Num;
+  tEnd: Num;
+  roomC: Num;
+  k: Num;
+  kSource: 'run' | 'saved' | 'none' | null;
+  vesselJK: Num;
+  cb: Num;
+  cWater: Num;
+  errPct: Num;
+  clipped: boolean; // dòng chạm giới hạn đo của INA219
+}
 
 export interface Eta {
   target: number;
@@ -121,23 +172,14 @@ export interface Energy {
   evapSource?: 'estimate' | 'measured' | null;
   massAvgG?: Num; // khối lượng trung bình dùng để tính c đo
   endG?: Num; // khối lượng cân lại sau khi đun
-  // c hiệu chỉnh (server/lib/heatfit.js): khớp P = H·dT/dt + k·(T − T₀), c = (H − C_bình)/m
-  cFit?: Num;
+  // Cân bằng năng lượng (server/lib/calorimetry.js)
+  balance?: Balance;
+  cFit?: Num; // c nước
   cFitErrPct?: Num;
-  cFitUncert?: Num; // ± (khoảng tin cậy ~95 %)
-  heatCapJK?: Num; // H
+  cFitProvisional?: boolean;
   lossWK?: Num; // k
-  vesselJK?: Num; // C_bình, từ các lần đo khối lượng khác nhau
-  vesselRuns?: number;
-  cTwoMass?: Num;
-  fitR2?: Num;
-  fitHeatPoints?: number;
-  fitCoolPoints?: number;
-  fitCoolUsed?: boolean; // đã dùng đoạn nguội để bù thất thoát
-  fitCoolRejected?: boolean; // đoạn nguội khớp kém: đang giữ kết quả đoạn đun
-  coolWaitSec?: Num; // PTC đã tắt: còn bao nhiêu giây mới dùng được đoạn nguội
-  fitReason?: 'no_data' | 'short' | 'no_mass' | 'unreliable' | null;
-  fitProvisional?: boolean | null; // mới đun ít: c còn thay đổi
+  vesselJK?: Num; // C_b
+  vesselG?: Num; // m_b
   runSeconds: Num;
   kWhRun: Num;
   kWh24h: Num;
@@ -243,6 +285,7 @@ export interface Dashboard {
     pollSeconds: number;
     ai: { llm: boolean; model: string | null } | null;
     control: ControlMeta;
+    calorimeter?: Calorimeter;
     water?: { manualG: Num; sensorMl: Num; endG?: Num; evapCalibrated?: boolean };
   };
 }
@@ -257,9 +300,18 @@ export interface RunInfo {
 }
 
 export interface RunPointData {
-  cFit?: Num; // c hiệu chỉnh tới mốc này (null khi chưa đủ dữ liệu)
+  cFit?: Num; // c nước tới mốc này (null khi chưa đủ dữ liệu hoặc đang hiệu chuẩn)
   cFitProvisional?: boolean | null;
   cFitErrPct?: Num;
+  mode?: RunMode; // số liệu ghi trước bản này không có
+  reason?: string | null;
+  tEnd?: Num; // T lúc tắt PTC (null khi đang đun)
+  vesselG?: Num;
+  cb?: Num;
+  k?: Num;
+  roomC?: Num;
+  qVesselJ?: Num;
+  qLossJ?: Num;
   ts: number;
   sec: number;
   onSec: number;

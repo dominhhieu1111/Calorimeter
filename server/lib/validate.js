@@ -80,6 +80,44 @@ export function validateEndMass(body) {
   return { g: Math.round(g * 10) / 10 };
 }
 
+const CALORIMETER_FIELDS = {
+  vesselG: ['Khối lượng bình (g)', 10, 5000], roomC: ['Nhiệt độ phòng (°C)', 0, 60],
+  thresholdC: ['Ngưỡng thay đổi nhiệt độ (°C)', 0.01, 1], holdSec: ['Thời gian ổn định (s)', 30, 600],
+};
+
+function numberIn(v, label, min, max) {
+  if (typeof v !== 'number' || !Number.isFinite(v)) throw unprocessable('invalid_field', `${label} phải là số.`);
+  if (v < min || v > max) throw unprocessable('out_of_range', `${label} phải từ ${min} đến ${max}.`);
+  return v;
+}
+
+// Cài đặt nhiệt lượng kế: chỉ các trường có trong body. roomC, vesselG = null để xoá.
+export function validateCalorimeter(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) throw badRequest('invalid_body', 'Body phải là một đối tượng JSON.');
+  const out = {};
+  if ('mode' in body) {
+    if (body.mode !== 'measure' && body.mode !== 'calibrate') throw unprocessable('invalid_field', 'mode phải là "measure" hoặc "calibrate".');
+    out.mode = body.mode;
+  }
+  for (const [key, [label, min, max]] of Object.entries(CALORIMETER_FIELDS)) {
+    if (!(key in body)) continue;
+    out[key] = body[key] === null && (key === 'roomC' || key === 'vesselG') ? null : numberIn(body[key], label, min, max);
+  }
+  if (!Object.keys(out).length) throw badRequest('invalid_body', 'Không có trường nào để lưu.');
+  return out;
+}
+
+// Kết quả hiệu chuẩn bình do trình duyệt gửi lại.
+export function validateCalibration(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) throw badRequest('invalid_body', 'Body phải là một đối tượng JSON.');
+  const cb = numberIn(body.cb, 'c_b', 0.1, 50000);
+  const mb = numberIn(body.mb, 'm_b', 10, 5000);
+  return {
+    cb, mb, Cb: Math.round((cb * mb) / 100) / 10, k: numberIn(body.k, 'k', 0, 50), mn: numberIn(body.mn, 'm_n', 50, 5000),
+    at: numberIn(body.at, 'Ngày hiệu chuẩn', 1.6e12, Date.now() + 86400000), noLoss: body.noLoss === true,
+  };
+}
+
 const EXPERIMENT_LIMITS = { m1: [50, 5000], m2: [5, 5000], t2: [-30, 100], c2: [100, 5000] };
 
 // Lệnh cho thí nghiệm cân bằng nhiệt / nước đá: start (kèm số liệu nhập tay), finish, clear.

@@ -5,11 +5,11 @@ import { AnomalyTracker, evaluateRules } from './anomaly.js';
 import { energySummary } from './energy.js';
 import { calibrateK, EVAP_K_DEFAULT, latentHeat } from './evaporation.js';
 import { evaluateExperiment, recentTemperature } from './experiment.js';
-import { fitHeatCapacity, fitPoints, heatFitSummary } from './heatfit.js';
-import { specificHeat, WATER_C } from './heat.js';
+import { calibrationProblem, COOL_SEC, EQ_DEFAULTS, equilibrium, evaluateRun } from './calorimetry.js';
+import { specificHeat } from './heat.js';
 import { levelSummary } from './level.js';
 import { forecastTemperature } from './regression.js';
-import { mqttToSample, nextRun, startsNewRun } from './run.js';
+import { mqttToSample, NEW_RUN_OFF_MS, nextRun, startsNewRun } from './run.js';
 import { Simulator } from './simulator.js';
 import { isNum, mean, round } from './stats.js';
 
@@ -17,8 +17,6 @@ const DEFAULT_VESSEL = { capMl: 1500, areaCm2: 63.62, dEmptyCm: 30 };
 const ONLINE_SEC = 30;
 const CONTROL_FRESH_SEC = 10; // chỉ cho gửi lệnh khi mẫu cuối mới hơn 10 s
 const SERIES_FIELDS = ['t', 'p', 'u', 'i', 'v', 'h', 'd', 'cw'];
-const MAX_RUN_FITS = 8; // số lần đo đã xong giữ lại để suy nhiệt dung bình
-const MIN_FIT_R2 = 0.95; // lần đo khớp kém (nhiễu, mất dữ liệu, nước nguội không đều) thì không lưu (cùng ngưỡng với lib/heatfit.js)
 
 export class DashboardService {
   constructor({ store, simulate = 'off', now = () => Date.now(), rand = Math.random, logger = console }) {
@@ -43,9 +41,12 @@ export class DashboardService {
     // Khối lượng nước nhập tay (g), lưu cạnh file số liệu để còn sau khi khởi động lại.
     // manualG: khối lượng trước khi đun; endG: cân lại sau khi đun; evapK: hệ số bay hơi (tự chỉnh sau mỗi lần cân).
     this.water = { manualG: null, endG: null, evapK: EVAP_K_DEFAULT, evapCalibrated: false };
-    // Kết quả khớp của các lần đo đã xong [{ ts, m (g), H (J/K), k (W/K) }]: H = c·m + C_bình → tách nhiệt dung bình.
-    this.runFits = [];
-    this.fitCache = null;
+    // Nhiệt lượng kế (lib/calorimetry.js). mode: 'measure' đo c nước | 'calibrate' hiệu chuẩn bình; vesselG: khối lượng bình (g);
+    // roomC: nhiệt độ phòng nhập tay (null: lấy T₀); saved: kết quả hiệu chuẩn { cb, Cb, k, mb, mn, at }; failed: lần hiệu chuẩn hỏng.
+    this.cal = { mode: 'measure', vesselG: null, roomC: null, ...EQ_DEFAULTS, saved: null, failed: null };
+    this.waitSince = 0; // mốc bắt đầu chờ cân bằng nhiệt (vừa đổ nước, vừa đổi chế độ)
+    this.calDone = null; // lần hiệu chuẩn đã xử lý xong
+    this.balanceCache = null;
     this.experiment = null; // thí nghiệm cân bằng nhiệt / nước đá đang làm hoặc vừa xong (lib/experiment.js)
     this.settingsFile = store?.file ? path.join(path.dirname(store.file), 'settings.json') : null;
     this.loadSettings();
@@ -58,7 +59,12 @@ export class DashboardService {
       if (isNum(saved.waterG)) this.water.manualG = saved.waterG;
       if (isNum(saved.evapK) && saved.evapK > 0) this.water.evapK = saved.evapK;
       this.water.evapCalibrated = Boolean(saved.evapCalibrated);
-      if (Array.isArray(saved.runFits)) this.runFits = saved.runFits.filter((r) => isNum(r?.m) && isNum(r?.H)).slice(-MAX_RUN_FITS);
+      const c = saved.calorimeter;
+      if (c) {
+        for (const k of ['vesselG', 'roomC', 'thresholdC', 'holdSec']) if (isNum(c[k])) this.cal[k] = c[k];
+        if (c.mode === 'calibrate') this.cal.mode = c.mode;
+        if (isNum(c.saved?.cb) && isNum(c.saved?.at)) this.cal.saved = c.saved;
+      }
       if (saved.experiment && isNum(saved.experiment.startTs) && isNum(saved.experiment.t1)) this.experiment = saved.experiment;
     } catch {
       // Chưa có file hoặc file hỏng: dùng HC-SR04.
@@ -70,7 +76,7 @@ export class DashboardService {
     try {
       fs.writeFileSync(this.settingsFile, JSON.stringify({
         waterG: this.water.manualG, evapK: this.water.evapK, evapCalibrated: this.water.evapCalibrated, experiment: this.experiment,
-        runFits: this.runFits,
+        calorimeter: this.cal,
       }));
     } catch (err) {
       this.logger.warn?.(`[settings] Không lưu được cài đặt: ${err.message}`);
@@ -123,10 +129,10 @@ export class DashboardService {
   // g = null: bỏ số nhập tay, quay lại dùng thể tích HC-SR04.
   setWaterMass(g) {
     if (g !== this.water.manualG) {
-      this.commitRunFit(); // lưu kết quả lần đo vừa rồi với khối lượng cũ
       // Đổi lượng nước lúc PTC đang tắt (đã thay nước): lần bật PTC tới là lần đo mới.
       // Đang đun mà sửa số (nhập nhầm) thì vẫn là lần đo này.
       if (this.run && !this.run.heater) this.newRunOnHeat = true;
+      if (!this.run?.heater) this.waitSince = this.now(); // vừa đổ nước: chờ cân bằng nhiệt lại từ đầu
     }
     this.water.manualG = isNum(g) ? g : null;
     this.saveSettings();
@@ -172,13 +178,17 @@ export class DashboardService {
   }
 
   // Chỉ số còn thiếu để tính c đo = Q tỏa / (m·ΔT). Còn thiếu thì không cho bật PTC:
-  // mass = khối lượng nước nhập tay, temp = nhiệt độ (DS18B20), power = U và I (INA219).
+  // mass = khối lượng nước nhập tay, vessel = khối lượng bình, temp = nhiệt độ (DS18B20), power = U và I (INA219),
+  // calibration = chưa hiệu chuẩn bình, equilibrium = nước chưa cân bằng nhiệt với bình.
   missingInputs() {
     const last = this.store.latest();
     const missing = [];
     if (!isNum(this.water.manualG)) missing.push('mass');
+    if (!isNum(this.cal.vesselG)) missing.push('vessel');
     if (!isNum(last?.t)) missing.push('temp');
     if (!isNum(last?.u) || !isNum(last?.i)) missing.push('power');
+    if (this.cal.mode === 'measure' && !this.cal.saved) missing.push('calibration');
+    if (this.nextHeatIsNewRun() && !this.equilibriumInfo().ready) missing.push('equilibrium');
     return missing;
   }
 
@@ -186,9 +196,12 @@ export class DashboardService {
   ingestMqtt(data) {
     const now = this.now();
     const prevStart = this.run?.startTs;
-    const opts = { areaCm2: this.vessel.areaCm2, k: this.water.evapK, forceNew: this.forceNewRun, newOnHeat: this.newRunOnHeat };
+    const eq = data.heater_on && !this.run?.heater ? this.equilibriumInfo(now) : null;
+    const opts = {
+      areaCm2: this.vessel.areaCm2, k: this.water.evapK, forceNew: this.forceNewRun, newOnHeat: this.newRunOnHeat || Boolean(this.run?.waiting),
+      mode: this.cal.mode, t0: eq?.ready ? eq.t0 : null,
+    };
     const fresh = startsNewRun(this.run, data, now, opts);
-    if (fresh && this.run) this.commitRunFit(); // sắp sang lần đo mới: lưu kết quả lần cũ
     this.run = nextRun(this.run, data, now, opts);
     if (fresh) {
       this.forceNewRun = false;
@@ -196,6 +209,7 @@ export class DashboardService {
     }
     if (prevStart !== undefined && this.run.startTs !== prevStart) this.water.endG = null; // lần đo mới: bỏ số cân của lần trước
     const stored = this.ingest(mqttToSample(data, this.vessel, this.run, now, this.water.manualG));
+    this.finishCalibration(now);
     this.mqtt.deviceOnline = true;
     if (data.ack) this.lastAck = { ...data.ack, ts: now };
     return stored;
@@ -362,48 +376,100 @@ export class DashboardService {
     return { startTs, samples };
   }
 
-  // Lưu kết quả khớp H của lần đo hiện tại (gọi trước khi sang lần đo mới hoặc đổi khối lượng nước).
-  commitRunFit() {
-    const m0 = this.water.manualG;
-    if (!isNum(m0)) return;
-    const { startTs, samples } = this.currentRunSamples();
-    if (!isNum(startTs)) return;
-    const fit = fitHeatCapacity(fitPoints(samples, { massG: m0 }).points);
-    if (!fit || !(fit.r2 >= MIN_FIT_R2)) return;
-    const ev = samples.at(-1)?.ev;
-    const m = m0 - (isNum(ev) ? ev / 2 : 0);
-    // Lần đo này đã lưu lúc đổi khối lượng (với khối lượng cũ, đúng): không ghi đè bằng khối lượng mới.
-    const saved = this.runFits.find((r) => r.ts === startTs);
-    if (saved && Math.abs(saved.m - m) > 1) return;
-    this.runFits =[...this.runFits.filter((r) => r.ts !== startTs), { ts: startTs, m: round(m, 1), H: round(fit.H, 1), k: round(fit.k, 4) }]
-      .slice(-MAX_RUN_FITS);
-    this.saveSettings();
-    this.logger.info?.(`[c] Lưu lần đo: m = ${round(m, 0)} g, H = ${round(fit.H, 0)} J/K, k = ${round(fit.k, 3)} W/K`);
+  // Cân bằng năng lượng của lần đo hiện tại (lib/calorimetry.js): dùng chung cho thẻ năng lượng, ô mốc thời gian và bảng.
+  runBalance(samples, kHint = null) {
+    const { vesselG, roomC, saved } = this.cal;
+    return evaluateRun(samples, { mode: samples.at(-1)?.mode ?? 'measure', waterG: this.water.manualG, vesselG, roomC, saved, kHint });
   }
 
-  // Thẻ năng lượng + c hiệu chỉnh (lib/heatfit.js). Khớp lại khi có mẫu mới hoặc đổi khối lượng.
-  energyWithFit(samples, now) {
+  energyWithBalance(samples, now) {
     const energy = energySummary(samples, { now, massG: this.water.manualG, endG: this.water.endG });
     const last = this.store.latest();
-    const key = `${last?.ts}|${energy.massAvgG}|${this.runFits.length}`;
-    if (this.fitCache?.key !== key) {
-      const { startTs, samples: runSamples } = this.currentRunSamples();
-      const runs = this.runFits.filter((r) => r.ts !== startTs);
-      this.fitCache = { key, value: heatFitSummary(runSamples, { massAvgG: energy.massAvgG, runs }) };
+    const { vesselG, roomC, saved } = this.cal;
+    const key = [last?.ts, last?.runStart, this.water.manualG, vesselG, roomC, saved?.at].join('|');
+    if (this.balanceCache?.key !== key) this.balanceCache = { key, value: this.runBalance(this.currentRunSamples().samples) };
+    const b = this.balanceCache.value;
+    return {
+      ...energy, balance: b, qwJ: b.qWaterJ, lossJ: b.qLossJ, lossWK: b.k, vesselJK: b.vesselJK, vesselG,
+      cFit: b.cWater, cFitErrPct: b.errPct, cFitProvisional: b.provisional,
+    };
+  }
+
+  // Lần bật PTC tới có phải là lần đo mới không (khi đó phải chờ cân bằng nhiệt trước).
+  nextHeatIsNewRun(now = this.now()) {
+    const run = this.run;
+    if (!run) return true;
+    if (run.heater) return false;
+    return this.newRunOnHeat || this.forceNewRun || run.waiting || (isNum(run.offTs) && now - run.offTs > NEW_RUN_OFF_MS);
+  }
+
+  equilibriumInfo(now = this.now()) {
+    const { thresholdC, holdSec } = this.cal;
+    const since = Math.max(this.waitSince, this.run && !this.run.waiting && isNum(this.run.offTs) ? this.run.offTs : 0);
+    return equilibrium(this.store.range(now - holdSec * 1000, now), { now, since, thresholdC, holdSec });
+  }
+
+  // Đang ở bước nào: waiting (chờ cân bằng) → ready → heating → cooling (5 phút) → done.
+  calorimeterInfo() {
+    const now = this.now();
+    const run = this.run;
+    const eq = this.equilibriumInfo(now);
+    let stage = eq.ready ? 'ready' : 'waiting';
+    let coolLeftSec = null;
+    if (run?.heater) stage = 'heating';
+    else if (!this.nextHeatIsNewRun(now) || (this.calDone && run && this.calDone.startsWith(`${run.startTs}|`) && !this.forceNewRun && this.waitSince <= run.offTs)) {
+      coolLeftSec = Math.max(0, Math.ceil(COOL_SEC - (now - run.offTs) / 1000));
+      stage = coolLeftSec > 0 ? 'cooling' : 'done';
     }
-    return { ...energy, ...this.fitCache.value };
+    return { ...this.cal, stage, eq, coolLeftSec };
+  }
+
+  // Đổi chế độ, khối lượng bình, nhiệt độ phòng, ngưỡng cân bằng. Trả false khi đổi chế độ lúc PTC đang bật.
+  setCalorimeter(patch) {
+    if (patch.mode && patch.mode !== this.cal.mode) {
+      if (this.run?.heater) return false;
+      this.forceNewRun = true; // không dùng chung một lần đo cho cả hiệu chuẩn lẫn đo c nước
+      this.waitSince = this.now();
+      this.cal.failed = null;
+    }
+    Object.assign(this.cal, patch);
+    this.saveSettings();
+    return true;
+  }
+
+  // Trình duyệt gửi lại kết quả hiệu chuẩn nó còn giữ (máy chủ khởi động lại thì mất file cài đặt). Không ghi đè bản mới hơn.
+  restoreCalibration(saved) {
+    if (this.cal.saved && this.cal.saved.at >= saved.at) return;
+    this.cal.saved = saved;
+    this.cal.vesselG ??= saved.mb;
+    this.saveSettings();
+  }
+
+  // Lần hiệu chuẩn vừa đo xong 5 phút đoạn nguội: tính C_b, c_b, k và lưu.
+  finishCalibration(now) {
+    const run = this.run;
+    if (run.mode !== 'calibrate' || run.heater || run.waiting || !isNum(run.offTs) || now - run.offTs < COOL_SEC * 1000) return;
+    const id = `${run.startTs}|${run.offTs}`;
+    if (this.calDone === id) return;
+    this.calDone = id;
+    this.newRunOnHeat = true; // lần bật PTC tới là lần đo khác
+    const r = this.runBalance(this.currentRunSamples().samples);
+    const problem = calibrationProblem(r, this.water.manualG);
+    if (problem) {
+      this.cal.failed = { reason: problem, at: now, clipped: r.clipped };
+      this.logger.info?.(`[hiệu chuẩn] Không dùng được: ${problem}`);
+      return;
+    }
+    this.cal.failed = null;
+    this.cal.saved = { cb: r.cb, Cb: r.vesselJK, k: r.k, mb: this.cal.vesselG, mn: this.water.manualG, at: now, noLoss: r.kSource === 'none' };
+    this.saveSettings();
+    this.logger.info?.(`[hiệu chuẩn] C_b = ${r.vesselJK} J/K, c_b = ${r.cb} J/(kg.K), k = ${r.k} W/K`);
   }
 
   // Người dùng bấm "Lần đo mới" (đã thay nước, muốn đo lại từ đầu): bản tin kế tiếp của thiết bị bắt đầu lần mới.
   requestNewRun() {
     this.forceNewRun = true;
-  }
-
-  // Xoá các lần đo đã lưu (khi đổi bình, đổi dây đốt).
-  resetRunFits() {
-    this.runFits = [];
-    this.fitCache = null;
-    this.saveSettings();
+    this.waitSince = this.now();
   }
 
   insights() {
@@ -413,7 +479,7 @@ export class DashboardService {
     return {
       regression: forecastTemperature(window15, { now: this.mode === 'live' ? now : samples.at(-1)?.ts ?? now }),
       anomalies: this.tracker.snapshot(now),
-      energy: this.energyWithFit(samples, now),
+      energy: this.energyWithBalance(samples, now),
       level: this.deviceOnline() ? levelSummary(this.store, now) : levelSummary({ range: () => [] }, now),
     };
   }
@@ -476,7 +542,12 @@ export class DashboardService {
     const avgI = avg('i');
     const onSec = isNum(pick.onSec) ? Math.min(pick.onSec, pick.sec) : pick.sec;
     const qUIt = isNum(avgU) && isNum(avgI) ? avgU * avgI * onSec : null;
-    const dT = isNum(pick.t) && isNum(pick.t0) ? round(pick.t - pick.t0, 2) : null;
+    // Cân bằng năng lượng với dữ liệu tới đúng mốc này, cùng công thức với thẻ năng lượng. Lần đo đã xong thì mốc giữa
+    // chừng dùng k của chính lần đo này.
+    const whole = this.runBalance(samples);
+    const at = pick === samples.at(-1) ? whole : this.runBalance(samples.filter((s) => s.sec <= pick.sec), whole.done ? whole.k : null);
+    // Đã tắt PTC thì ΔT tính tới lúc tắt (T cuối), đúng ΔT dùng trong công thức, không theo nhiệt độ đang nguội.
+    const dT = at.dT ?? (isNum(pick.t) && isNum(pick.t0) ? round(pick.t - pick.t0, 2) : null);
     // Nước bay hơi tới mốc này: số ước tính; đã cân lại sau khi đun thì co giãn theo lượng hao hụt thật.
     let ev = isNum(pick.ev) ? pick.ev : 0;
     let qv = isNum(pick.qv) ? pick.qv : 0;
@@ -494,10 +565,6 @@ export class DashboardService {
     }
     const m0 = this.massFor(pick);
     const mass = isNum(m0) ? m0 - ev / 2 : null;
-    // c hiệu chỉnh tính với dữ liệu tới đúng mốc này (lib/heatfit.js).
-    const fitAt = heatFitSummary(samples.filter((s) => s.sec <= pick.sec), {
-      massAvgG: mass, runs: this.runFits.filter((r) => r.ts !== startTs),
-    });
 
     return {
       run,
@@ -513,12 +580,21 @@ export class DashboardService {
         dT,
         v: pick.v ?? null,
         qe: pick.qe ?? null,
-        qw: isNum(mass) && isNum(dT) ? round((mass / 1000) * WATER_C * dT, 1) : pick.qw ?? null,
-        massG: isNum(mass) ? round(mass, 0) : null,
+        qw: at.qWaterJ,
+        massG: isNum(m0) ? round(m0, 0) : null,
         cw: specificHeat(isNum(pick.qe) ? pick.qe - qv : null, mass, dT),
-        cFit: fitAt.cFit,
-        cFitErrPct: fitAt.cFitErrPct,
-        cFitProvisional: fitAt.fitProvisional,
+        mode: at.mode,
+        cFit: at.cWater,
+        cFitErrPct: at.errPct,
+        cFitProvisional: at.provisional,
+        reason: at.reason,
+        tEnd: at.phase === 'cooling' || at.phase === 'done' ? at.tEnd : null,
+        vesselG: this.cal.vesselG,
+        cb: at.cb,
+        k: at.k,
+        roomC: at.roomC,
+        qVesselJ: at.qVesselJ,
+        qLossJ: at.qLossJ,
         cwUIt: specificHeat(isNum(qUIt) ? qUIt - qv : null, mass, dT),
         evapG: round(ev, 1),
         qEvapJ: round(qv, 1),
@@ -546,6 +622,7 @@ export class DashboardService {
         pollSeconds: 3,
         ai: ai ?? null,
         water: this.waterInfo(),
+        calorimeter: this.calorimeterInfo(),
         control: {
           available: this.mqtt.enabled,
           requiresPin: Boolean(control?.requiresPin),

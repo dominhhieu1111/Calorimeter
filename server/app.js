@@ -7,7 +7,7 @@ import { answerChat, currentModel } from './lib/chat.js';
 import { ApiError, badRequest, sendError, unauthorized, unprocessable } from './lib/errors.js';
 import { BridgeError, validateControl } from './lib/mqtt.js';
 import { rateLimit } from './lib/ratelimit.js';
-import { parseIntParam, validateChat, validateEndMass, validateExperiment, validateIngest, validateWater } from './lib/validate.js';
+import { parseIntParam, validateCalibration, validateCalorimeter, validateChat, validateEndMass, validateExperiment, validateIngest, validateWater } from './lib/validate.js';
 
 const VERSION = '1.0.0';
 
@@ -47,7 +47,10 @@ const NOT_READY = {
   device_offline: [409, 'Thiết bị đang offline hoặc chưa gửi số liệu trong 10 giây qua.'],
 };
 
-const MISSING_INPUTS = { mass: 'khối lượng nước', temp: 'nhiệt độ (DS18B20)', power: 'U, I (INA219)' };
+const MISSING_INPUTS = {
+  mass: 'khối lượng nước', vessel: 'khối lượng bình', temp: 'nhiệt độ (DS18B20)', power: 'U, I (INA219)',
+  calibration: 'hiệu chuẩn bình (c_b)', equilibrium: 'cân bằng nhiệt (nước chưa ổn định)',
+};
 
 // Đếm số lần nhập sai PIN theo IP để chặn dò mã: 10 lần sai trong 15 phút → khoá.
 function pinGuard({ max = 10, windowMs = 15 * 60000, now = () => Date.now() } = {}) {
@@ -249,6 +252,7 @@ export function createApp({ service, env = process.env, logger = console, distDi
   api.post('/runs/new', waterLimiter, (req, res, next) => {
     try {
       checkPin(req);
+      if (service.run?.heater) throw new ApiError(409, 'heater_on', 'Tắt PTC trước khi bắt đầu lần đo mới.');
       service.requestNewRun();
       res.json({ ok: true });
     } catch (err) {
@@ -256,12 +260,23 @@ export function createApp({ service, env = process.env, logger = console, distDi
     }
   });
 
-  // Xoá các lần đo đã lưu dùng để suy nhiệt dung bình (khi đổi bình hoặc dây đốt).
-  api.post('/runs/reset', waterLimiter, (req, res, next) => {
+  // Nhiệt lượng kế: chế độ (đo c nước / hiệu chuẩn bình), khối lượng bình, nhiệt độ phòng, ngưỡng cân bằng nhiệt.
+  api.post('/calorimeter', waterLimiter, express.json({ limit: '1kb' }), (req, res, next) => {
     try {
       checkPin(req);
-      service.resetRunFits();
-      res.json({ ok: true });
+      if (!service.setCalorimeter(validateCalorimeter(req.body))) throw new ApiError(409, 'heater_on', 'Tắt PTC trước khi đổi chế độ đo.');
+      res.json({ ok: true, calorimeter: service.calorimeterInfo() });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // Nạp lại kết quả hiệu chuẩn trình duyệt còn giữ (máy chủ gói miễn phí khởi động lại là mất file cài đặt).
+  api.post('/calorimeter/restore', waterLimiter, express.json({ limit: '1kb' }), (req, res, next) => {
+    try {
+      checkPin(req);
+      service.restoreCalibration(validateCalibration(req.body));
+      res.json({ ok: true, calorimeter: service.calorimeterInfo() });
     } catch (err) {
       next(err);
     }

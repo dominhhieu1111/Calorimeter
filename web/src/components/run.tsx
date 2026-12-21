@@ -3,6 +3,7 @@ import { ApiError, fetchRunPoint, startNewRun } from '../api';
 import { readPin, savePin } from '../pin';
 import { fmt, fmtDuration, isNum } from '../format';
 import type { Dashboard, Num, RunPoint, RunPointData } from '../types';
+import { CalorimeterForm, REASON_TEXT } from './calorimeter';
 import { Icon } from './Icon';
 import { Card } from './layout';
 import { EndMassForm, WaterForm } from './water';
@@ -44,9 +45,13 @@ function saveRows(rows: SavedRow[]) {
 function downloadCsv(rows: SavedRow[]) {
   const num = (v: Num, d: number) => (isNum(v) ? v.toFixed(d).replace('.', ',') : '');
   const head = ['Lần đo bắt đầu', 'Mốc t (s)', 't PTC bật (s)', 'U (V)', 'I (A)', 'P (W)', 'T (°C)', 'ΔT (°C)',
-    'Q tỏa ∫P·dt (J)', 'Q = U·I·t (J)', 'Q thu (J)', 'c thô Q/(m·ΔT) (J/(kg·K))', 'Sai số c thô (%)', 'c hiệu chỉnh (J/(kg·K))', 'Sai số c hiệu chỉnh (%)'];
+    'Q tỏa ∫P·dt (J)', 'Q = U·I·t (J)', 'Q thu (J)', 'c thô Q/(m·ΔT) (J/(kg·K))', 'Sai số c thô (%)',
+    'Chế độ', 'm_n (g)', 'm_b (g)', 'c_b (J/(kg·K))', 'k (W/K)', 'Q bình thu (J)', 'Q mất (J)', 'c nước (J/(kg·K))', 'Sai số (%)'];
   const lines = rows.map((r) => [clockSec(r.startTs), r.sec, r.onSec, num(r.u, 3), num(r.i, 4), num(r.p, 3), num(r.t, 2),
-    num(r.dT, 2), num(r.qe, 1), num(r.qUIt, 1), num(r.qw, 1), num(r.cw, 0), num(cErr(r.cw), 1), num(r.cFit ?? null, 0), num(r.cFitErrPct ?? null, 1)].join(';'));
+    num(r.dT, 2), num(r.qe, 1), num(r.qUIt, 1), num(r.qw, 1), num(r.cw, 0), num(cErr(r.cw), 1),
+    // Mốc ghi trước khi có cân bằng năng lượng: c nước là số tính theo cách cũ.
+    r.mode === 'calibrate' ? 'hiệu chuẩn bình' : r.mode ? 'đo c nước' : 'cách tính cũ', num(r.massG ?? null, 0), num(r.vesselG ?? null, 0), num(r.cb ?? null, 1), num(r.k ?? null, 4),
+    num(r.qVesselJ ?? null, 1), num(r.qLossJ ?? null, 1), num(r.cFit ?? null, 0), num(r.cFitErrPct ?? null, 1)].join(';'));
   const blob = new Blob(['﻿' + [head.join(';'), ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -56,7 +61,7 @@ function downloadCsv(rows: SavedRow[]) {
   URL.revokeObjectURL(url);
 }
 
-export function RunCard({ data }: { data: Dashboard }) {
+export function RunCard({ data, refresh }: { data: Dashboard; refresh: () => void }) {
   const [follow, setFollow] = useState(true); // true: luôn lấy mốc mới nhất
   const [sel, setSel] = useState(0);
   const [res, setRes] = useState<RunPoint | null>(null);
@@ -134,6 +139,7 @@ export function RunCard({ data }: { data: Dashboard }) {
       </>}>
       <WaterForm data={data} className="water-row" />
       <EndMassForm data={data} className="water-row" />
+      <CalorimeterForm data={data} refresh={refresh} />
       {newMsg && <p className="water-note" role="status" aria-live="polite">{newMsg}</p>}
 
       {!run ? (
@@ -172,14 +178,20 @@ export function RunCard({ data }: { data: Dashboard }) {
                 <div><dt>I</dt><dd className="mono">{fmt(pt.i, 3)} <small>A</small></dd></div>
                 <div><dt>P</dt><dd className="mono">{fmt(pt.p, 2)} <small>W</small></dd></div>
                 <div><dt>Nhiệt độ T</dt><dd className="mono">{fmt(pt.t, 2)} <small>°C</small></dd></div>
-                <div><dt>ΔT = T − T₀</dt><dd className="mono">{fmt(pt.dT, 2)} <small>°C</small></dd></div>
+                <div><dt>{isNum(pt.tEnd) ? `ΔT tới lúc tắt (${fmt(pt.tEnd, 2)} °C)` : 'ΔT = T − T₀'}</dt><dd className="mono">{fmt(pt.dT, 2)} <small>°C</small></dd></div>
                 <div><dt>Q = Ū·Ī·t</dt><dd className="mono">{fmt(kJ(pt.qUIt), 3)} <small>kJ</small></dd></div>
                 <div><dt>Q tỏa</dt><dd className="mono">{fmt(kJ(pt.qe), 3)} <small>kJ</small></dd></div>
                 <div><dt>Nước</dt><dd className="mono">{fmt(pt.massG ?? null, 0)} <small>g</small></dd></div>
-                <div><dt>Q thu</dt><dd className="mono">{fmt(kJ(pt.qw), 3)} <small>kJ</small></dd></div>
-                <div><dt>{isNum(pt.cFit) ? (pt.cFitProvisional ? 'c hiệu chỉnh (tạm)' : 'c hiệu chỉnh') : 'c thô'}</dt><dd className="mono">{fmt(isNum(pt.cFit) ? pt.cFit : pt.cw, 0)} <small>J/(kg·K)</small></dd></div>
-                <div><dt>Sai số c</dt><dd className="mono">{fmt(isNum(pt.cFit) ? pt.cFitErrPct : cErr(pt.cw), 1)} <small>%</small></dd></div>
+                <div><dt>Bình</dt><dd className="mono">{fmt(pt.vesselG ?? null, 0)} <small>g</small></dd></div>
+                <div><dt>Q nước thu</dt><dd className="mono">{fmt(kJ(pt.qw), 3)} <small>kJ</small></dd></div>
+                <div><dt>Q bình thu</dt><dd className="mono">{fmt(kJ(pt.qVesselJ ?? null), 3)} <small>kJ</small></dd></div>
+                <div><dt>Q mất</dt><dd className="mono">{fmt(kJ(pt.qLossJ ?? null), 3)} <small>kJ</small></dd></div>
+                {pt.mode === 'calibrate'
+                  ? <div><dt>c_b của bình</dt><dd className="mono">{fmt(pt.cb, 0)} <small>J/(kg·K)</small></dd></div>
+                  : <div><dt>{isNum(pt.cFit) && pt.cFitProvisional ? 'c nước (tạm tính)' : 'c nước'}</dt><dd className="mono">{fmt(pt.cFit, 0)} <small>J/(kg·K)</small></dd></div>}
+                <div><dt>Sai số</dt><dd className="mono">{fmt(pt.cFitErrPct, 1)} <small>%</small></dd></div>
               </dl>
+              {pt.reason && REASON_TEXT[pt.reason] && <p className="calorimeter__saved">{REASON_TEXT[pt.reason]}</p>}
               <div className="run-actions">
                 <button type="button" className="btn btn--small" onClick={addRow}><Icon name="check" size={14} /> Ghi mốc này vào bảng</button>
                 {error && <span className="run-error" role="alert">{error}</span>}
@@ -204,7 +216,9 @@ export function RunCard({ data }: { data: Dashboard }) {
                 <tr>
                   <th scope="col">Lần đo</th><th scope="col">t</th><th scope="col">U (V)</th><th scope="col">I (A)</th>
                   <th scope="col">P (W)</th><th scope="col">T (°C)</th><th scope="col">ΔT</th>
-                  <th scope="col">Q=U·I·t (kJ)</th><th scope="col">∫P·dt (kJ)</th><th scope="col">Q thu (kJ)</th><th scope="col">c</th><th scope="col">Sai số (%)</th>
+                  <th scope="col">Q=U·I·t (kJ)</th><th scope="col">∫P·dt (kJ)</th><th scope="col">Q nước (kJ)</th>
+                  <th scope="col">m_b (g)</th><th scope="col">c_b</th><th scope="col">k (W/K)</th><th scope="col">Q bình (kJ)</th><th scope="col">Q mất (kJ)</th>
+                  <th scope="col">c nước</th><th scope="col">Sai số (%)</th>
                   <th scope="col"><span className="sr-only">Xoá</span></th>
                 </tr>
               </thead>
@@ -221,8 +235,15 @@ export function RunCard({ data }: { data: Dashboard }) {
                     <td className="mono">{fmt(kJ(r.qUIt), 3)}</td>
                     <td className="mono">{fmt(kJ(r.qe), 3)}</td>
                     <td className="mono">{fmt(kJ(r.qw), 3)}</td>
-                    <td className="mono">{fmt(isNum(r.cFit) ? r.cFit : r.cw, 0)}</td>
-                    <td className="mono">{fmt(isNum(r.cFit) ? r.cFitErrPct : cErr(r.cw), 1)}</td>
+                    <td className="mono">{fmt(r.vesselG, 0)}</td>
+                    <td className="mono">{fmt(r.cb, 0)}</td>
+                    <td className="mono">{fmt(r.k, 2)}</td>
+                    <td className="mono">{fmt(kJ(r.qVesselJ ?? null), 3)}</td>
+                    <td className="mono">{fmt(kJ(r.qLossJ ?? null), 3)}</td>
+                    {r.mode
+                      ? <td className="mono">{fmt(r.cFit, 0)}</td>
+                      : <td className="mono" title="Mốc ghi theo cách tính cũ">{fmt(isNum(r.cFit) ? r.cFit : r.cw, 0)} <small>(cũ)</small></td>}
+                    <td className="mono">{fmt(r.mode ? r.cFitErrPct : isNum(r.cFit) ? r.cFitErrPct : cErr(r.cw), 1)}</td>
                     <td>
                       <button type="button" className="icon-btn" aria-label={`Xoá mốc ${fmtDuration(r.sec)}`}
                         onClick={() => setRows((prev) => prev.filter((x) => x !== r))}>

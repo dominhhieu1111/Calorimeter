@@ -1,4 +1,4 @@
-import type { ChatMessage, ChatResponse, Dashboard, Live, RunPoint } from './types';
+import type { Calibration, CalorimeterPatch, ChatMessage, ChatResponse, Dashboard, Live, RunPoint } from './types';
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string) {
@@ -60,6 +60,24 @@ export function setWaterMass(g: number | null, pin: string | null) {
 export function startNewRun(pin: string | null) {
   return request<{ ok: true }>('/api/runs/new', {
     method: 'POST',
+    headers: pin ? { 'X-Control-PIN': pin } : {},
+  });
+}
+
+// Nhiệt lượng kế: chế độ, khối lượng bình, nhiệt độ phòng, ngưỡng cân bằng nhiệt.
+export function setCalorimeter(patch: CalorimeterPatch, pin: string | null) {
+  return request<{ ok: true }>('/api/calorimeter', {
+    method: 'POST',
+    body: JSON.stringify(patch),
+    headers: pin ? { 'X-Control-PIN': pin } : {},
+  });
+}
+
+// Gửi lại kết quả hiệu chuẩn trình duyệt còn giữ khi máy chủ đã mất.
+export function restoreCalibration(saved: Calibration, pin: string | null) {
+  return request<{ ok: true }>('/api/calorimeter/restore', {
+    method: 'POST',
+    body: JSON.stringify(saved),
     headers: pin ? { 'X-Control-PIN': pin } : {},
   });
 }

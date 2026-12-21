@@ -19,7 +19,10 @@ Dashboard 3D tiếng Việt cho bình nhiệt lượng kế dùng **ESP32 + INA2
 >
 > Luồng dữ liệu: ESP32 → EMQX Serverless (TLS 8883) → dashboard (`server/lib/mqtt.js`) → web. Lệnh Bật/Tắt PTC đi ngược lại qua `POST /api/control` (cần `CONTROL_PIN`).
 >
-> Firmware MQTT chỉ gửi U, I, P, T, mức nước, nên server tự tính Q tỏa, Q thu, T₀ và nhiệt dung riêng đo được c = Q tỏa / (m·ΔT), tắt rồi bật lại PTC vẫn là cùng lần đo; lần đo mới khi bấm "Lần đo mới", khi đổi lượng nước lúc PTC tắt, hoặc khi PTC tắt quá 15 phút. Cách gửi qua HTTP `/api/ingest` (firmware `cloud_upload.h`) vẫn dùng được. Thư mục `mqtt/server/` là bản server MQTT riêng (Socket.io), chỉ giữ để tham khảo.
+> Firmware MQTT chỉ gửi U, I, P, T nên server tự tính: chờ cân bằng nhiệt lấy T₀, đun, đo 5 phút đoạn nguội lấy k, rồi giải
+> Q tỏa = m_n·c_n·ΔT + m_b·c_b·ΔT + Q mất. Cần làm một lần "Hiệu chuẩn bình" (tìm c_b) trước khi "Đo c nước".
+> Tắt PTC rồi bật lại trong 15 phút vẫn là cùng một lần đo; bấm "Lần đo mới" khi thay nước. Cách gửi qua HTTP `/api/ingest`
+> (firmware `cloud_upload.h`) vẫn dùng được. Thư mục `mqtt/server/` là bản server MQTT riêng (Socket.io), chỉ giữ để tham khảo.
 
 ### Bật MQTT trên Render (service hiện có, không cần tạo mới)
 

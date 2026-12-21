@@ -182,16 +182,28 @@ test('MQTT end-to-end: mẫu thật thay mô phỏng, lệnh PTC tới thiết b
   assert.equal((await control({ cmd: 'on', topic: 'x' })).status, 400);
   await pause(1100);
   // Chưa nhập khối lượng nước: không cho bật PTC, vẫn cho tắt.
-  assert.deepEqual(d.meta.control.missing, ['mass']);
+  assert.deepEqual(d.meta.control.missing, ['mass', 'vessel', 'calibration', 'equilibrium']);
   let res = await control({ cmd: 'on' });
   assert.equal(res.status, 409);
-  assert.deepEqual((await res.json()).error, { code: 'missing_inputs', message: 'Chưa bật được PTC, còn thiếu: khối lượng nước.' });
+  assert.deepEqual((await res.json()).error, { code: 'missing_inputs', message: 'Chưa bật được PTC, còn thiếu: khối lượng nước, khối lượng bình, hiệu chuẩn bình (c_b), cân bằng nhiệt (nước chưa ổn định).' });
   await pause(1100);
   assert.equal((await control({ cmd: 'off' })).status, 202);
   res = await fetch(`${base}/water`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Control-PIN': '246810' }, body: '{"g":1000}' });
   assert.equal(res.status, 200);
-  assert.deepEqual((await dashboard()).meta.control.missing, []);
+  // Đã hiệu chuẩn, nhập khối lượng bình; còn phải chờ nước cân bằng nhiệt.
+  res = await fetch(`${base}/calorimeter`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Control-PIN': '246810' }, body: '{"vesselG":300}' });
+  assert.equal(res.status, 200);
+  service.cal.saved = { cb: 500, Cb: 150, k: 0.3, mb: 300, mn: 500, at: Date.now() };
+  assert.deepEqual((await dashboard()).meta.control.missing, ['equilibrium']);
   await pause(1100);
+  assert.equal((await control({ cmd: 'on' })).status, 409);
+  service.cal.holdSec = 1; // rút ngắn thời gian chờ cho test
+  service.waitSince = 0;
+  for (let k = 0; k < 14; k++) {
+    await send();
+    await pause(90);
+  }
+  assert.deepEqual((await dashboard()).meta.control.missing, []);
   res = await control({ cmd: 'on' });
   assert.equal(res.status, 202);
   const { id } = await res.json();
@@ -228,15 +240,16 @@ test('HC-SR04: lệnh hiệu chuẩn và chiều cao cột nước đã hiệu c
 
 test('missingInputs: thiếu khối lượng nước, nhiệt độ hoặc U, I thì chưa bật được PTC', () => {
   const svc = new DashboardService({ store: new SampleStore(), simulate: 'off', logger: quiet }).start();
-  assert.deepEqual(svc.missingInputs(), ['mass', 'temp', 'power']);
+  svc.missing = () => svc.missingInputs().filter((k) => !['vessel', 'calibration', 'equilibrium'].includes(k)); // phần còn lại: test/calorimetry.test.js
+  assert.deepEqual(svc.missing(), ['mass', 'temp', 'power']);
   const base = { device_id: 'd', heater_on: false, heater_enabled: false, level_pct: null, rssi: -60, error: null, safety: null };
   svc.ingestMqtt({ ...base, voltage_v: null, current_a: null, power_w: null, temperature_c: 30 });
-  assert.deepEqual(svc.missingInputs(), ['mass', 'power']);
+  assert.deepEqual(svc.missing(), ['mass', 'power']);
   svc.setWaterMass(500);
   svc.ingestMqtt({ ...base, voltage_v: 0, current_a: 0, power_w: 0, temperature_c: 30 });
-  assert.deepEqual(svc.missingInputs(), []); // U = I = 0 lúc PTC tắt vẫn là số đo hợp lệ
+  assert.deepEqual(svc.missing(), []); // U = I = 0 lúc PTC tắt vẫn là số đo hợp lệ
   svc.ingestMqtt({ ...base, voltage_v: 0, current_a: 0, power_w: 0, temperature_c: null });
-  assert.deepEqual(svc.missingInputs(), ['temp']);
+  assert.deepEqual(svc.missing(), ['temp']);
 });
 
 test('binh_nuoc/wifi: chỉ giữ tên mạng hợp lệ, không có trường lạ', () => {

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { clamp, fmt, fmtClock, fmtDuration, fmtMinutes, fmtSigned, isNum } from '../format';
-import type { Anomalies, Anomaly, Dashboard, Energy, Num, RangeMinutes, Regression, SeriesPoint, Severity } from '../types';
+import type { Anomalies, Anomaly, Balance, Calorimeter, Dashboard, Energy, Num, RangeMinutes, Regression, SeriesPoint, Severity } from '../types';
+import { REASON_TEXT } from './calorimeter';
 import { ForecastChart, LineChart, Sparkline } from './charts';
 import { Icon, type IconName } from './Icon';
 import { Card, Segmented } from './layout';
@@ -215,44 +216,46 @@ function Gauge({ value, reference }: { value: Num; reference: number }) {
   );
 }
 
-// Gợi ý để c hiệu chỉnh chính xác hơn (thiếu dữ liệu nào thì nói đúng cái đó).
-function fitHint(e: Energy): string {
-  if (e.fitReason === 'no_mass') return 'Nhập lượng nước đã cân để tính c.';
-  if (e.fitReason === 'unreliable') return 'Số liệu lần này chưa khớp (nước nóng không đều hoặc mất dữ liệu): khuấy đều, đun lâu hơn.';
-  if (!isNum(e.cFit)) return 'Đun ổn định ít nhất 4 phút, nhiệt độ tăng ≥ 0,5 °C thì có c hiệu chỉnh.';
-  if (isNum(e.coolWaitSec)) return `Đã tắt PTC: c giữ theo đoạn đun, khoảng ${fmtDuration(e.coolWaitSec)} nữa sẽ bù thêm thất thoát từ đoạn nguội.`;
-  if (e.fitCoolRejected) return 'Đoạn nguội chưa khớp (nước nguội không đều): c giữ theo đoạn đun. Khuấy đều rồi đo tiếp.';
-  if (e.fitProvisional) return 'Tạm tính: đun thêm (đủ 5 phút, nhiệt độ tăng ≥ 3 °C) thì kết quả ổn định.';
-  if (!e.fitCoolUsed) return 'Tắt PTC rồi để đo tiếp 5 phút: đoạn nguội giúp bù thất thoát chính xác hơn.';
-  if (!isNum(e.vesselJK)) return 'Đun thêm một lần với lượng nước chênh ≥ 150 g để trừ nhiệt dung của bình.';
-  return 'Đã bù thất thoát, bỏ lúc dây đốt mới nóng và trừ nhiệt dung bình.';
+// Đang thiếu gì hoặc bước tiếp theo là gì.
+function balanceHint(b: Balance | undefined, cal?: Calorimeter): string {
+  if (!b) return '';
+  const clip = b.clipped ? ' Dòng chạm giới hạn đo 3,2 A nên Q tỏa bị đo thiếu: hạ điện áp nguồn.' : '';
+  if (b.reason) return (REASON_TEXT[b.reason] ?? '') + clip;
+  if (b.phase === 'heating') return 'Tạm tính với k đã hiệu chuẩn. Tắt PTC rồi để đo tiếp 5 phút đoạn nguội.' + clip;
+  if (b.phase === 'cooling') return `Tạm tính, còn ${fmtDuration(cal?.coolLeftSec ?? null)} đoạn nguội.` + clip;
+  if (b.mode === 'calibrate') return (b.kSource === 'none' ? 'Nước chưa thấy nguội nên coi k = 0. ' : '') + 'Hiệu chuẩn xong: chuyển sang "Đo c nước" và đổ nước mới.' + clip;
+  return (b.kSource === 'saved' ? 'Đoạn nguội không suy được k (nước gần nhiệt độ phòng): dùng k đã hiệu chuẩn.' : 'Đã trừ nhiệt bình thu và nhiệt mất ra môi trường.') + clip;
 }
 
-export function EnergyCard({ energy }: { energy: Energy }) {
-  const hasFit = isNum(energy.cFit);
+export function EnergyCard({ energy, cal }: { energy: Energy; cal?: Calorimeter }) {
+  const b = energy.balance;
+  const calibrating = b?.mode === 'calibrate';
+  const kj = (j: Num | undefined) => `${fmt(isNum(j) ? j / 1000 : null, 2)} kJ`;
   const qe = energy.qeJ ?? 0;
   const qw = clamp(energy.qwJ ?? 0, 0, qe || 1);
   const pct = qe > 0 ? (qw / qe) * 100 : 0;
   return (
     <Card id="nang-luong" title="Cân bằng năng lượng" icon="bolt" className="span-4" dark>
-      <Gauge value={hasFit ? energy.cFit! : energy.specificHeat} reference={energy.specificHeatRef ?? 4180} />
+      <Gauge value={energy.cFit ?? null} reference={energy.specificHeatRef ?? 4180} />
       <p className="gauge__label">
-        {hasFit
-          ? <>c hiệu chỉnh{energy.fitProvisional ? ' (tạm tính)' : ''} ± {fmt(energy.cFitUncert, 0)} J/(kg·K) · sai số {fmt(energy.cFitErrPct, 1)} %</>
-          : <>c thô, J/(kg·K) · sai số {fmt(energy.specificHeatErrPct, 1)} %</>}
+        {calibrating
+          ? <>Hiệu chuẩn bình: c_b = {fmt(b?.cb, 0)} J/(kg·K)</>
+          : <>c nước{isNum(energy.cFit) && energy.cFitProvisional ? ' (tạm tính)' : ''}, J/(kg·K) · sai số {fmt(energy.cFitErrPct, 1)} %</>}
       </p>
-      <p className="gauge__hint">{fitHint(energy)}</p>
+      <p className="gauge__hint">{balanceHint(b, cal)}</p>
       <div className="balance" role="img" aria-label={`Q thu chiếm ${fmt(pct, 0)} phần trăm Q tỏa`}>
         <span style={{ width: `${pct}%` }} />
       </div>
       <dl className="energy">
-        <div><dt><i className="sw sw--accent" aria-hidden="true" />Q thu (nước)</dt><dd className="mono">{fmt(isNum(energy.qwJ) ? energy.qwJ / 1000 : null, 2)} kJ</dd></div>
-        <div><dt><i className="sw" aria-hidden="true" />Q tỏa (điện)</dt><dd className="mono">{fmt(isNum(energy.qeJ) ? energy.qeJ / 1000 : null, 2)} kJ</dd></div>
-        <div><dt>Nhiệt bay hơi</dt><dd className="mono">{fmt(isNum(energy.qEvapJ) ? energy.qEvapJ / 1000 : null, 2)} kJ</dd></div>
-        <div><dt>c thô Q/(m·ΔT)</dt><dd className="mono">{fmt(energy.specificHeat, 0)}</dd></div>
+        <div><dt><i className="sw" aria-hidden="true" />Q tỏa (điện)</dt><dd className="mono">{kj(b?.qToaJ ?? energy.qeJ)}</dd></div>
+        <div><dt><i className="sw sw--accent" aria-hidden="true" />Q nước thu</dt><dd className="mono">{kj(energy.qwJ)}</dd></div>
+        <div><dt>Q bình thu</dt><dd className="mono">{kj(b?.qVesselJ)}</dd></div>
+        <div><dt>Q mất ra môi trường</dt><dd className="mono">{kj(energy.lossJ)}</dd></div>
+        <div><dt>c nước</dt><dd className="mono">{calibrating ? 'lấy 4180' : `${fmt(energy.cFit, 0)} J/(kg·K)`}</dd></div>
+        <div><dt>Sai số</dt><dd className="mono">{fmt(energy.cFitErrPct, 1)} %</dd></div>
         <div><dt>Thất thoát k</dt><dd className="mono">{fmt(energy.lossWK, 2)} W/K</dd></div>
-        <div><dt>Nhiệt dung bình</dt><dd className="mono">{isNum(energy.vesselJK) ? `${fmt(energy.vesselJK, 0)} J/K` : 'chưa có'}</dd></div>
-        <div><dt>Thất thoát khác</dt><dd className="mono">{fmt(isNum(energy.lossJ) ? energy.lossJ / 1000 : null, 2)} kJ</dd></div>
+        <div><dt>Nhiệt dung bình C_b</dt><dd className="mono">{fmt(energy.vesselJK, 0)} J/K</dd></div>
+        <div><dt>Bình</dt><dd className="mono">{fmt(energy.vesselG, 0)} g · c_b {fmt(b?.cb, 0)}</dd></div>
         <div><dt>Nước{energy.massSource === 'manual' ? ' (nhập tay)' : ''}</dt><dd className="mono">{fmt(energy.massG, 0)} g</dd></div>
         <div><dt>Bay hơi {energy.evapSource === 'measured' ? '(đã cân)' : '(ước tính)'}</dt><dd className="mono">{fmt(energy.evapG, 1)} g</dd></div>
         <div><dt>Thời gian đo</dt><dd className="mono">{fmtDuration(energy.runSeconds)}</dd></div>

@@ -2,10 +2,12 @@
 
 Tải file `.apk` ở mục **Assets** bên dưới. Cần Android 7.0 trở lên và có Internet.
 
-**Có gì mới (v1.13.0)**
-- Tắt PTC giữa chừng (để khuấy, xem số) rồi bật lại vẫn là cùng một lần đo: Q tỏa, ΔT và c cộng tiếp, không tính lại từ đầu.
-- Lần đo mới khi bấm nút **Lần đo mới** (trang Thí nghiệm), khi nhập lượng nước mới lúc PTC tắt rồi bật lại, hoặc khi PTC tắt quá 15 phút.
-- Tắt PTC thì c vẫn hiện: giữ theo đoạn đun, có đếm ngược khoảng 5 phút tới lúc bù thêm thất thoát từ đoạn nguội. Đoạn nguội khớp kém (nước nguội không đều) thì giữ c của đoạn đun, không còn nhảy âm hay mất.
+**Có gì mới (v1.14.0)**
+- Chờ cân bằng nhiệt trước khi đo: nhiệt độ đổi dưới 0,05 °C trong 60 giây (chỉnh được) thì mới bật được PTC; T₀ là trung bình 30 giây cuối.
+- Chế độ **Hiệu chuẩn bình** (trang Thí nghiệm): đun một lần riêng để tìm c_b, C_b và hệ số thất thoát k của bình, lưu lại kèm ngày.
+- Chế độ **Đo c nước**: trừ nhiệt bình thu và nhiệt mất ra môi trường. Mọi ô, bảng và CSV dùng chung một công thức.
+- Thêm ô khối lượng bình, nhiệt độ phòng; bảng và CSV có thêm m_b, c_b, k, Q bình thu, Q mất, c nước, sai số.
+- Lần đầu dùng: nhập khối lượng bình, làm một lần hiệu chuẩn rồi mới đo c nước.
 
 **Cài đặt**
 1. Mở file `.apk` trên điện thoại.

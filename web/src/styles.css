@@ -1150,3 +1150,19 @@ html { touch-action: manipulation; }
 .kpi__value .mono, .stats dd, .control-value { overflow-wrap: anywhere; }
 .topbar .topbar__brand { min-width: 0; }
 .topbar .topbar__right, .is-app .topbar .topbar__right { flex: 0 1 auto; min-width: 0; }
+
+/* Nhiệt lượng kế: chế độ đo, khối lượng bình, ngưỡng cân bằng nhiệt. */
+.calorimeter { margin-bottom: 14px; }
+.stage-line { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; }
+.control-card .stage-line { color: var(--sage-muted); }
+.calorimeter .stage-line { color: var(--muted); }
+.stage-line--ready, .stage-line--done { font-weight: 600; }
+.calorimeter__saved, .calorimeter__failed { margin: 0 0 10px; font-size: 13px; color: var(--muted); }
+.calorimeter__failed { color: #8E2D1C; }
+.calorimeter__limits { font-size: 13px; color: var(--muted); }
+.calorimeter__limits summary { cursor: pointer; padding: 4px 0; }
+.calorimeter__limits form { margin-top: 8px; }
+.calorimeter .target-row { flex-wrap: wrap; justify-content: flex-start; }
+.calorimeter .target-row label { margin-right: 0; }
+.calorimeter .target-row label:not(:first-child) { margin-left: 10px; }
+@media (max-width: 480px) { .calorimeter .target-row label:not(:first-child) { margin-left: 0; } }

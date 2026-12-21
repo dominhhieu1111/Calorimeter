@@ -5,6 +5,7 @@ import { fmt, fmtAgo, isNum } from '../format';
 import { readPin, savePin } from '../pin';
 import type { Dashboard, MissingInput } from '../types';
 import { insightsSummary } from './assistant';
+import { StageLine } from './calorimeter';
 import { Icon } from './Icon';
 import { Card } from './layout';
 import { WaterForm } from './water';
@@ -36,8 +37,11 @@ const DEVICE_REASONS: Record<string, string> = {
 };
 const MISSING: Record<MissingInput, string> = {
   mass: 'khối lượng nước',
+  vessel: 'khối lượng bình (trang Thí nghiệm)',
   temp: 'nhiệt độ (DS18B20)',
   power: 'U, I (INA219)',
+  calibration: 'hiệu chuẩn bình (trang Thí nghiệm)',
+  equilibrium: 'cân bằng nhiệt',
 };
 const NOT_READY: Record<string, string> = {
   mqtt_disabled: 'Máy chủ chưa nối MQTT: thêm MQTT_URL, MQTT_USERNAME, MQTT_PASSWORD trên Render.',
@@ -164,6 +168,9 @@ export function ControlCard({ data, refresh }: { data: Dashboard; refresh: () =>
   // Thiếu chỉ số để tính c đo thì không cho bật (máy chủ cũng chặn); tắt thì lúc nào cũng được.
   const missing = control.missing ?? [];
   const cannotStart = !heaterOn && missing.length > 0;
+  const cannotText = missing.length === 1 && missing[0] === 'equilibrium' ? 'Đang chờ cân bằng nhiệt, xong mới bật được PTC.'
+    : missing.length === 1 && missing[0] === 'calibration' ? 'Cần hiệu chuẩn bình trước (trang Thí nghiệm).'
+      : `Chưa bật được PTC, còn thiếu: ${missing.map((k) => MISSING[k] ?? k).join(', ')}.`;
   const reason = !control.available ? NOT_READY.mqtt_disabled : !control.ready && control.reason ? NOT_READY[control.reason] : null;
 
   return (
@@ -191,6 +198,7 @@ export function ControlCard({ data, refresh }: { data: Dashboard; refresh: () =>
       </div>
 
       <WaterForm data={data} onSaved={refresh} />
+      {live && <StageLine cal={data.meta.calorimeter} />}
 
       <div className="control-buttons">
         <button type="button" className="btn btn--on" disabled={disabled || heaterOn || cannotStart} onClick={() => send({ cmd: 'on' })}>Bật PTC</button>
@@ -217,7 +225,7 @@ export function ControlCard({ data, refresh }: { data: Dashboard; refresh: () =>
       )}
 
       <p className={`control-feedback control-feedback--${feedback?.tone ?? 'idle'}`} role="status" aria-live="polite">
-        {feedback?.text ?? reason ?? (cannotStart ? `Chưa bật được PTC, còn thiếu: ${missing.map((k) => MISSING[k]).join(', ')}.`
+        {feedback?.text ?? reason ?? (cannotStart ? cannotText
           : control.requiresPin && !(pin ?? readPin()) ? 'Cần mã PIN cho lần bấm đầu tiên.' : 'Sẵn sàng nhận lệnh.')}
       </p>
     </Card>

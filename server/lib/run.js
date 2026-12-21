@@ -20,6 +20,8 @@ export function startsNewRun(run, data, now, opts = {}) {
   return isNum(run.offTs) && now - run.offTs > NEW_RUN_OFF_MS;
 }
 
+// opts.t0: T₀ lấy lúc cân bằng nhiệt (lib/calorimetry.js), opts.mode: loại lần đo.
+// Lần đo tạo lúc PTC đang tắt chỉ là phần chờ (waiting): bật PTC là lần đo thật, đo lại từ đầu với T₀ đã cân bằng.
 // opts.areaCm2: diện tích mặt nước, opts.k: hệ số bay hơi (lib/evaporation.js); opts.forceNew, opts.newOnHeat: xem trên.
 export function nextRun(run, data, now, opts = {}) {
   const t = isNum(data.temperature_c) ? data.temperature_c : null;
@@ -27,7 +29,7 @@ export function nextRun(run, data, now, opts = {}) {
   const heater = Boolean(data.heater_on);
 
   if (startsNewRun(run, data, now, opts)) {
-    return { startTs: now, t0: t, qe: 0, onMs: 0, lastTs: now, lastP: p, heater, lastT: t, evapKg: 0, qEvap: 0, offTs: heater ? null : now };
+    return { startTs: now, mode: opts.mode ?? 'measure', waiting: !heater, t0: heater && isNum(opts.t0) ? opts.t0 : t, qe: 0, onMs: 0, lastTs: now, lastP: p, heater, lastT: t, evapKg: 0, qEvap: 0, offTs: heater ? null : now };
   }
   const dt = now - run.lastTs;
   const valid = dt > 0 && dt <= MAX_GAP_MS;
@@ -88,6 +90,7 @@ export function mqttToSample(data, vessel, run, now, manualG = null) {
     sec: Math.round((now - run.startTs) / 1000),
     onSec: Math.round((run.onMs ?? 0) / 1000),
     runStart: run.startTs,
+    mode: run.mode,
     rssi: data.rssi,
     heater: data.heater_on,
     heaterEnabled: data.heater_enabled,

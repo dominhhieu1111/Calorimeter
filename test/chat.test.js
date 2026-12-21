@@ -152,7 +152,7 @@ test('LLM: đủ chỗ cho model suy luận, câu bị cắt thì bỏ phần da
 test('lời nhắc LLM: có kiến thức về c đo, không lộ tên Wi-Fi và mã thiết bị', () => {
   const p = buildSystemPrompt({ ...ctx, device: { ...ctx.device, wifi: { current: 'MangNhaToi', known: [{ ssid: 'MangNhaToi' }] } } });
   assert.match(p, /LỚN hơn 4180.*vỏ bình/);
-  assert.match(p, /"c_do_J_kgK":4740/);
+  assert.match(p, /"c_nuoc_J_kgK":4740/);
   assert.doesNotMatch(p, /MangNhaToi|esp32-lab|"cw"|null/);
   assert.match(buildSystemPrompt({ device: { mode: 'simulation' } }), /MÔ PHỎNG \(chưa có thiết bị/);
 });

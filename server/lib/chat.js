@@ -3,9 +3,13 @@
 // tự xưng là "Trợ lý nội bộ", không giả vờ là LLM.
 import { isNum } from './stats.js';
 
-// c tốt nhất đang có: c hiệu chỉnh (bù thất thoát, lib/heatfit.js), chưa có thì c thô Q/(m·ΔT).
-const cBest = (e) => (isNum(e?.cFit) ? e.cFit : e?.specificHeat);
-const cBestErr = (e) => (isNum(e?.cFit) ? e.cFitErrPct : e?.specificHeatErrPct);
+// c nước theo cân bằng năng lượng (lib/calorimetry.js), cùng số với mọi ô trên web. Không có cân bằng (thiết bị HTTP cũ) thì c thô.
+const cBest = (e) => (e?.balance ? e.cFit : e?.specificHeat);
+const cBestErr = (e) => (e?.balance ? e.cFitErrPct : e?.specificHeatErrPct);
+const NO_C = {
+  no_heat: 'chưa bật PTC trong lần đo này', no_mass: 'chưa nhập khối lượng nước', no_vessel: 'chưa nhập khối lượng bình',
+  no_calibration: 'cần hiệu chuẩn bình trước', dt_small: 'nhiệt độ chưa tăng đủ 1 °C', unreliable: 'số liệu không hợp lý, cần đo lại',
+};
 
 export const LOCAL_ENGINE_LABEL = 'Trợ lý nội bộ (luật + số liệu live, không dùng LLM)';
 
@@ -252,10 +256,15 @@ export function localReply(intent, ctx) {
 
     case 'efficiency': {
       if (!energy) return 'Chưa có số liệu năng lượng.';
-      const loss = isNum(energy.lossJ) ? ` Thất thoát khoảng ${f(energy.lossJ / 1000, 2)} kJ ra môi trường.` : '';
-      return `Từ lần đặt lại gần nhất: Q tỏa = ${f(energy.qeJ / 1000, 2)} kJ, Q thu = ${f(energy.qwJ / 1000, 2)} kJ, ` +
+      const b = energy.balance;
+      const loss = isNum(energy.lossJ) ? ` ${isNum(b?.qVesselJ) ? `Bình thu ${f(kJ(b.qVesselJ), 2)} kJ, mất` : 'Thất thoát'} khoảng ${f(energy.lossJ / 1000, 2)} kJ ra môi trường.` : '';
+      if (b && !isNum(energy.cFit)) {
+        const why = b.mode === 'calibrate' ? 'đang ở chế độ hiệu chuẩn bình (chỉ tìm c_b, không tính c nước)' : NO_C[b.reason] ?? 'chưa đủ số liệu';
+        return `Chưa có nhiệt dung riêng của nước: ${why}${tag}. Q tỏa tới lúc này = ${f(kJ(energy.qeJ), 2)} kJ.${isNum(b.cb) ? ` c_b của bình = ${f(b.cb, 0)} J/(kg·K).` : ''} Điện năng 24 giờ: ${f(energy.kWh24h, 4)} kWh.`;
+      }
+      return `Từ lần đặt lại gần nhất: Q tỏa = ${f(kJ(energy.qeJ), 2)} kJ, Q thu = ${f(kJ(energy.qwJ), 2)} kJ, ` +
         `nhiệt dung riêng đo được c = ${f(cBest(energy), 0)} J/(kg·K) (chuẩn ${energy.specificHeatRef ?? 4180}, ` +
-        `sai số ${f(cBestErr(energy), 1)} %${isNum(energy.cFit) ? ", đã bù thất thoát" : ""})${tag}.${loss} Điện năng 24 giờ: ${f(energy.kWh24h, 4)} kWh.`;
+        `sai số ${f(cBestErr(energy), 1)} %${isNum(energy.cFit) ? ", đã trừ nhiệt bình thu và nhiệt mất" : ""})${tag}.${loss} Điện năng 24 giờ: ${f(energy.kWh24h, 4)} kWh.`;
     }
 
     case 'connection': {
@@ -313,8 +322,10 @@ function llmSnapshot(ctx) {
     },
     nang_luong: energy && {
       Q_toa_J: energy.qeJ, Q_thu_J: energy.qwJ, khoi_luong_nuoc_g: energy.massG,
-      c_hieu_chinh_J_kgK: energy.cFit, sai_so_c_hieu_chinh_phan_tram: energy.cFitErrPct, he_so_that_thoat_W_K: energy.lossWK,
-      nhiet_dung_binh_J_K: energy.vesselJK, c_do_J_kgK: energy.specificHeat, sai_so_so_voi_4180_phan_tram: energy.specificHeatErrPct, dien_nang_24h_kWh: energy.kWh24h,
+      che_do: energy.balance && (energy.balance.mode === 'calibrate' ? 'hiệu chuẩn bình' : 'đo c nước'),
+      c_nuoc_J_kgK: cBest(energy), sai_so_so_voi_4180_phan_tram: cBestErr(energy), chua_co_c_vi: energy.balance && !isNum(energy.cFit) ? NO_C[energy.balance.reason] : undefined,
+      Q_binh_thu_J: energy.balance?.qVesselJ, Q_mat_moi_truong_J: energy.lossJ, he_so_that_thoat_W_K: energy.lossWK,
+      khoi_luong_binh_g: energy.vesselG, c_binh_J_kgK: energy.balance?.cb, nhiet_dung_binh_J_K: energy.vesselJK, dien_nang_24h_kWh: energy.kWh24h,
     },
     du_doan: reg && {
       trang_thai: reg.status, toc_do_tang_C_moi_phut: reg.slopePerMin, R2: reg.r2, do_tin_cay: reg.confidenceLabel ?? reg.confidence, du_kien_dat: reg.eta,
@@ -341,16 +352,17 @@ CÁCH TRẢ LỜI
 - Nếu nguồn số liệu là MÔ PHỎNG và có dẫn số, ghi ngắn "(số liệu mô phỏng)". Không cần nhắc khi chỉ giải thích kiến thức.
 
 KIẾN THỨC
-- Q tỏa = tổng P·Δt theo thời gian (J). Q thu = m·c·(T − T0), c chuẩn của nước 4180 J/(kg·K). c đo = Q tỏa/(m·ΔT), sai số = (c đo − 4180)/4180. T0 là nhiệt độ lúc bắt đầu lần đo. Tắt PTC rồi bật lại vẫn là cùng một lần đo (Q, ΔT, c cộng tiếp); lần đo mới khi bấm "Lần đo mới" trên trang Thí nghiệm, khi đổi lượng nước lúc PTC tắt rồi bật lại, hoặc khi PTC tắt quá 15 phút. Tắt PTC thì c vẫn hiện (giữ theo đoạn đun), khoảng 5 phút sau thì bù thêm thất thoát từ đoạn nguội.
-- Vì sao c đo thường LỚN hơn 4180: phép đo coi toàn bộ nhiệt dây đốt tỏa ra đều làm nóng nước, nhưng thực tế một phần làm nóng vỏ bình, dây đốt, đầu dò và thất thoát ra không khí. Q tỏa tính vào nhiều hơn nhiệt nước thật sự nhận, nên c đo lớn hơn. Đun càng lâu, công suất càng nhỏ, nước càng nóng so với phòng thì lệch càng nhiều.
-- c đo cũng lớn bất thường khi: nhập khối lượng nước nhỏ hơn thực tế, ΔT còn nhỏ, hoặc xem sau khi đã tắt PTC lâu (nước nguội đi làm ΔT giảm mà Q tỏa giữ nguyên). Nên đọc c đo lúc đang đun hoặc ngay khi vừa tắt.
+- Cân bằng năng lượng: Q tỏa = m_nước·c_nước·ΔT + m_bình·c_bình·ΔT + Q mất. Q tỏa = tổng U·I·Δt khi PTC bật; ΔT = T lúc tắt PTC − T0; Q mất = tổng k·(T − T_phòng)·Δt lúc đun; k (W/K) lấy từ tốc độ nguội trong 5 phút sau khi tắt PTC. c nước = (Q tỏa − Q mất − m_bình·c_bình·ΔT)/(m_nước·ΔT), sai số = |c − 4180|/4180.
+- Trình tự: đổ nước, chờ cân bằng nhiệt (nhiệt độ đổi dưới 0,05 °C trong 60 giây) mới bật được PTC; T0 là trung bình 30 giây cuối. Phải làm lần "Hiệu chuẩn bình" trước (coi c nước = 4180 để tìm c_bình), rồi đổ nước mới và đo ở chế độ "Đo c nước"; không dùng chung một lần đo cho cả hai. Tắt PTC rồi bật lại trong 15 phút vẫn là cùng một lần đo; thay nước thì bấm "Lần đo mới".
+- Vì sao cách tính thô Q tỏa/(m·ΔT) thường LỚN hơn 4180: cách đó coi toàn bộ nhiệt dây đốt tỏa ra đều làm nóng nước, nhưng thực tế một phần làm nóng vỏ bình, dây đốt, đầu dò và thất thoát ra không khí. Q tỏa tính vào nhiều hơn nhiệt nước thật sự nhận, nên c đo lớn hơn. Đun càng lâu, công suất càng nhỏ, nước càng nóng so với phòng thì lệch càng nhiều.
+- c đo cũng lớn bất thường khi: nhập khối lượng nước nhỏ hơn thực tế, ΔT còn nhỏ.
 - c đo NHỎ hơn 4180 khi: nhập khối lượng nước lớn hơn thực tế, đầu dò quá gần dây đốt, hoặc mất kết nối nên thiếu một phần Q tỏa.
 - Giảm sai số: bọc cách nhiệt và đậy nắp, khuấy đều, cân đúng khối lượng nước, để nhiệt độ ổn định rồi mới bật PTC, chọn ΔT đủ lớn (khoảng 10 °C trở lên).
 - Ngoài nhiệt dung riêng, bình còn đo được hai đại lượng ở thẻ "Cân bằng nhiệt và nước đá" trên trang Thí nghiệm.
 - Nhiệt độ cân bằng: thả vật m2 (nhiệt dung riêng c2, nhiệt độ t2) vào nước m1 ở t1; tổng nhiệt tỏa = tổng nhiệt thu nên t cân bằng = (m1·c1·t1 + m2·c2·t2)/(m1·c1 + m2·c2). Máy so nhiệt độ cân bằng đo được với giá trị này.
 - Nhiệt nóng chảy riêng λ của nước đá: là nhiệt lượng để 1 kg đá ở 0 °C tan hết thành nước ở 0 °C, chuẩn 3,34·10⁵ J/kg. Thả đá m2 ở 0 °C vào nước m1 ở t1, tới khi tan hết và cân bằng ở t: λ = m1·c·(t1 − t)/m2 − c·t. Trong lúc đá đang tan, nhiệt độ đá giữ ở 0 °C dù vẫn thu nhiệt. λ đo thường NHỎ hơn chuẩn vì nước còn nhận thêm nhiệt từ vỏ bình, không khí và đá bị ướt sẵn; nên lau khô đá, dùng nước hơi ấm hơn phòng, đậy nắp và khuấy nhanh.
 - PTC tự giảm dòng khi nóng nên I và P giảm dần là bình thường. PTC tắt thì U, I, P về khoảng 0.
-- Muốn bật PTC trên web phải nhập khối lượng nước trước. Đặt "Tự ngắt ở" 30–80 °C thì tới mốc PTC tự tắt hẳn. Bảo vệ: ngắt khi nước từ 85 °C, mất cảm biến nhiệt, hoặc mất MQTT quá 60 giây.
+- Muốn bật PTC trên web phải nhập khối lượng nước và khối lượng bình, đã hiệu chuẩn bình (ở chế độ đo c nước) và chờ cân bằng nhiệt xong. Đặt "Tự ngắt ở" 30–80 °C thì tới mốc PTC tự tắt hẳn. Bảo vệ: ngắt khi nước từ 85 °C, mất cảm biến nhiệt, hoặc mất MQTT quá 60 giây.
 - Dự đoán là hồi quy tuyến tính trên 15 phút gần nhất, chỉ là ước lượng.
 
 SỐ LIỆU: ${snapshot}`;

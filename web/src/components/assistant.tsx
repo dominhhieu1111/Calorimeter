@@ -35,11 +35,12 @@ export function insightsSummary(data: Dashboard): { tone: 'ok' | 'warn' | 'bad';
   } else {
     out.push({ tone: 'ok', text: 'Không phát hiện bất thường.' });
   }
-  if (isNum(insights.energy.specificHeat)) {
-    const err = insights.energy.specificHeatErrPct;
+  const c = insights.energy.balance ? insights.energy.cFit : insights.energy.specificHeat;
+  if (isNum(c)) {
+    const err = insights.energy.balance ? insights.energy.cFitErrPct : insights.energy.specificHeatErrPct;
     out.push({
       tone: isNum(err) && err > 100 ? 'warn' : 'ok',
-      text: `Nhiệt dung riêng đo được ${fmt(insights.energy.specificHeat, 0)} J/(kg·K), sai số ${fmt(err, 1)} % so với 4180, nước ${isNum(live?.v) ? fmt(live!.v, 0) : '--'} ml.`,
+      text: `Nhiệt dung riêng đo được ${fmt(c, 0)} J/(kg·K), sai số ${fmt(err, 1)} % so với 4180, nước ${fmt(insights.energy.massG, 0)} g.`,
     });
   }
   if (typeof live?.heater === 'boolean') {

@@ -106,39 +106,39 @@ Cần `secrets.h` thật mới biên dịch được (thiếu thì `#error "Chua
   khi đổi khối lượng nước lúc PTC tắt rồi bật lại, hoặc PTC tắt quá 15 phút (`NEW_RUN_OFF_MS`). Q tỏa = ∫P·dt (bỏ qua khoảng mất dữ liệu > 30 s).
 - `lib/heat.js`: **c đo = Q tỏa / (m·ΔT)**, `WATER_C = 4180`, chỉ tính khi ΔT ≥ 0,5 °C và nước ≥ 50 ml;
   sai số δ = (c − 4180)/4180. (Hiệu suất H đã bỏ, thay bằng c đo.)
-- `lib/heatfit.js` (**c hiệu chỉnh**, hiện chính trên web, app, trợ lý): khớp bình phương tối thiểu P − P_bay hơi = H·dT/dt + k·(T − T₀) (+ hằng số khi có
-  đoạn nguội → ước lượng nhiệt độ phòng); dT/dt = hồi quy ±60 s, điểm cách 5 s; lúc bật PTC bỏ ≥ 60 s rồi chờ tới khi dT/dt ≥ ½·P/(m·4180) (tối đa 240 s;
-  chưa có khối lượng thì bỏ 150 s), sau khi tắt bỏ 120 s. c có sau khoảng 3,5–4 phút, `fitProvisional` (web ghi "tạm tính") tới khi khớp đủ
-  5 phút và nhiệt độ tăng ≥ 3 °C. Cửa sổ ngắn hơn ±60 s làm C_bình lệch (đã thử). c = (H − C_bình)/m_tb.
-  C_bình (nhiệt dung bình + dây đốt) suy từ các lần đo đã lưu `runFits` (settings.json, tối đa 8, R² ≥ 0,9) với khối lượng
-  chênh ≥ 150 g: H = c·m + C_bình. Lưu lần đo khi đổi khối lượng nước hoặc khi PTC bật lần mới; `POST /api/runs/reset` xoá.
-  Chưa có đoạn nguội (< 10 điểm sau khi tắt PTC) thì không khớp k (nước nóng không đều làm ra k lớn, c âm): H = ΣP/Σ(dT/dt),
-  k = 0, không lưu vào `runFits`. Tắt PTC: c giữ theo đoạn đun, `coolWaitSec` đếm ngược tới lúc đủ điểm nguội (~285 s);
-  khớp cả đoạn nguội mà R² < 0,95, k ≤ 0 hoặc c ngoài khoảng thì giữ kết quả đoạn đun (`fitCoolRejected`). c ngoài 2000–12000 → `fitReason: unreliable`, web dùng c thô. Cách cũ Q/(m·ΔT) vẫn hiện là "c thô".
+- `lib/calorimetry.js` (**c nước**, MỘT công thức cho mọi ô web, app, bảng, CSV, trợ lý):
+  Q tỏa = m_n·c_n·ΔT + C_b·ΔT + Q mất, C_b = m_b·c_b, Q mất = ∫k·(T − T_phòng)dt lúc đun, ΔT = T lúc tắt PTC − T₀. Trình tự một lần đo:
+  chờ cân bằng nhiệt (`equilibrium`: |độ dốc|·60 s < 0,05 °C và max − min ≤ ngưỡng + 1 bước DS18B20; ngưỡng chỉnh được; T₀ = trung bình
+  30 s cuối) → đun → tắt PTC, đo 5 phút đoạn nguội (`COOL_SEC`; độ dốc lấy từ phút 2 tới phút 5) → k = H·|dT/dt|/(T − T_phòng), giải lặp
+  `solveTotalHeatCapacity`. Hai chế độ (`cal.mode`, mỗi lần đo mang `mode` riêng, đổi chế độ là sang lần đo mới): `calibrate` coi c_n = 4180,
+  tìm c_b, C_b, k rồi lưu `cal.saved` (hỏng thì `cal.failed`: C_b âm/quá lớn, ΔT < 3 °C); `measure` dùng c_b đã lưu, tìm c_n (lúc đang đun
+  tạm dùng k đã hiệu chuẩn). Không dùng chung một lần đo cho cả hai. T_phòng để trống thì lấy T₀. Cài đặt ở `settings.json` (`calorimeter`);
+  Render gói Free khởi động lại là mất file, nên trình duyệt giữ bản sao (localStorage `nlk-calibration-v1`) và tự gửi lại
+  (`POST /api/calorimeter/restore`). Cách khớp cũ `lib/heatfit.js` đã bỏ (xem lại ở tag v1.13.0).
 - `lib/evaporation.js`: ước tính nước bay hơi theo thời gian thực ṁ = K·A·(x_s(T nước) − x_kk) (x: độ ẩm tuyệt đối,
   không khí lấy theo T₀ với 60 % ẩm), nhiệt hơi mang đi L(T) = 2,501·10⁶ − 2370·T. `run.js` cộng dồn `ev` (g), `qv` (J);
   **c đo = (Q tỏa − Q bay hơi) / (m_tb·ΔT)**, m_tb = m đầu − Δm/2. Nhập khối lượng cân lại sau khi đun (`POST /api/water/end`,
   ô "Sau khi đun" ở trang Thí nghiệm) thì dùng Δm thật và tự chỉnh K (lưu `data/settings.json`). K mặc định là ước lượng.
 - `lib/service.js`: kho mẫu 24 h, chỉ trả số liệu tức thời khi ESP32 online (mô phỏng chỉ khi `SIMULATE=on`), **khối lượng nước nhập tay** (`setWaterMass`, lưu
-  `data/settings.json`; **khối lượng chỉ lấy số cân nhập tay**; web không còn mực nước/thể tích (đã tháo HC-SR04), mô hình 3D vẽ mực nước từ khối lượng nhập (h = m/S); **bắt buộc có mới bật được PTC**, xem `missingInputs`), `runPoint` (số liệu tại mốc t), `device().wifi`.
+  `data/settings.json`; **khối lượng chỉ lấy số cân nhập tay**; web không còn mực nước/thể tích (đã tháo HC-SR04), mô hình 3D vẽ mực nước từ khối lượng nhập (h = m/S); **bắt buộc có mới bật được PTC**, cùng với khối lượng bình, c_b đã hiệu chuẩn (ở chế độ đo) và cân bằng nhiệt, xem `missingInputs`), `runPoint` (số liệu tại mốc t), `device().wifi`.
 - `lib/energy.js` (Q, c đo, khối lượng đang dùng), `anomaly.js` (luật cảnh báo, có `heat_loss` khi c đo > 2 × 4180),
   `regression.js` (dự đoán: hồi quy tuyến tính 15 phút), `chat.js` (Groq: Llama 3.3, dự phòng GPT-OSS; lỗi thì trợ lý
   nội bộ), `validate.js`.
 - API chính: `GET /api/dashboard`, `/api/live`, `/api/run?sec=`, `POST /api/control` và `POST /api/water`
-  (header `X-Control-PIN` khi có `CONTROL_PIN`), `POST /api/chat`, `POST /api/ingest` (HTTP, `DEVICE_KEY`).
+  (header `X-Control-PIN` khi có `CONTROL_PIN`), `POST /api/calorimeter` (chế độ, m_b, T_phòng, ngưỡng; cần PIN), `POST /api/chat`, `POST /api/ingest` (HTTP, `DEVICE_KEY`).
 
 ## Web/app (`web/src/`)
 
 3 trang (`layout.tsx`): **Tổng quan** (chỉ số, mô hình 3D, `ControlCard` bật/tắt PTC + mốc tự ngắt,
 `StatusCard`, `WifiCard` chọn mạng cho ESP32), **Thí nghiệm** (`run.tsx`: ô nhập lượng nước — g, kg, lạng, ml, lít hoặc cm mực nước (× tiết diện bình), khung thời gian,
-bảng mốc, CSV; biểu đồ; `EnergyCard` c hiệu chỉnh + c thô, k, C_bình), **Phân tích AI** (trang Mực nước và phần hiệu chuẩn đã bỏ cùng HC-SR04). Trợ lý AI: `assistant.tsx` (hiện
+bảng mốc, CSV; biểu đồ; `CalorimeterForm` (`calorimeter.tsx`) chế độ đo, m_b, T_phòng, ngưỡng cân bằng; `EnergyCard` Q tỏa = Q nước + Q bình + Q mất, c nước, sai số), **Phân tích AI** (trang Mực nước và phần hiệu chuẩn đã bỏ cùng HC-SR04). Trợ lý AI: `assistant.tsx` (hiện
 markdown đậm/mã). Giao diện đã lược bớt chữ thừa — giữ gọn khi sửa. Service worker cache tĩnh, không cache `/api`.
 
 ## Lệnh
 
 ```
 npm ci            # cài
-npm test          # 79 test
+npm test          # 75 test
 npm run typecheck
 npm run build     # typecheck + vite build ra dist/
 npm start         # chạy server (SIMULATE=on để chạy dữ liệu giả)
