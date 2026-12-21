@@ -14,16 +14,15 @@ interface Props {
 export default function Scene3D({ state, autoRotate, resetKey, active = true }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const hRef = useRef<HTMLSpanElement>(null);
-  const dRef = useRef<HTMLSpanElement>(null);
   const fullRef = useRef<HTMLSpanElement>(null);
   const sceneRef = useRef<CalorimeterScene | null>(null);
   const [supported] = useState(webglAvailable);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    if (!supported || !hostRef.current || !hRef.current || !dRef.current || !fullRef.current) return;
+    if (!supported || !hostRef.current || !hRef.current || !fullRef.current) return;
     try {
-      sceneRef.current = new CalorimeterScene(hostRef.current, { h: hRef.current, d: dRef.current, full: fullRef.current });
+      sceneRef.current = new CalorimeterScene(hostRef.current, { h: hRef.current, full: fullRef.current });
     } catch {
       setFailed(true);
     }
@@ -55,9 +54,6 @@ export default function Scene3D({ state, autoRotate, resetKey, active = true }: 
     <div className="scene-host" ref={hostRef}>
       <span className="scene-label" ref={hRef}>
         <b>h</b> {fmt(state.heightCm, 1)} cm
-      </span>
-      <span className="scene-label scene-label--accent" ref={dRef}>
-        <b>d</b> {fmt(state.distanceCm, 1)} cm
       </span>
       <span className="scene-label scene-label--mark" ref={fullRef}>
         1,5 L

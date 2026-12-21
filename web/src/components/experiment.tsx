@@ -6,7 +6,8 @@ import { readPin, savePin } from '../pin';
 import type { Dashboard, Experiment } from '../types';
 import { Icon } from './Icon';
 import { Card, Segmented } from './layout';
-import { UNITS, loadUnit, unitById } from './water';
+import { Select } from './Select';
+import { UNITS, loadUnit, unitById, unitOptions } from './water';
 
 type Kind = Experiment['type'];
 
@@ -39,9 +40,7 @@ function MassField({ label, value, onChange }: { label: string; value: Mass; onC
       <label htmlFor={id}>{label}</label>
       <div className="exp-field__row">
         <input id={id} inputMode="decimal" value={value.text} onChange={(e) => onChange({ ...value, text: e.target.value })} />
-        <select aria-label={`Đơn vị: ${label}`} value={value.unit} onChange={(e) => onChange({ ...value, unit: e.target.value })}>
-          {UNITS.map((u) => <option key={u.id} value={u.id}>{u.label}</option>)}
-        </select>
+        <Select label={`Đơn vị: ${label}`} value={value.unit} onChange={(unit) => onChange({ ...value, unit })} options={unitOptions(UNITS)} />
       </div>
     </div>
   );
@@ -192,9 +191,8 @@ export function ExperimentCard({ data, refresh }: { data: Dashboard; refresh: ()
                 <div className="exp-field">
                   <label htmlFor={substanceId}>Chất thả vào</label>
                   <div className="exp-field__row">
-                    <select id={substanceId} style={{ flex: 1 }} value={substance} onChange={(e) => setSubstance(e.target.value)}>
-                      {SUBSTANCES.map((s) => <option key={s.id} value={s.id}>{s.label} ({s.c} J/kg·K)</option>)}
-                    </select>
+                    <Select id={substanceId} style={{ flex: 1 }} value={substance} onChange={setSubstance}
+                      options={SUBSTANCES.map((s) => ({ value: s.id, label: s.label, hint: `${s.c} J/kg·K` }))} />
                   </div>
                 </div>
               )}

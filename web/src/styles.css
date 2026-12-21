@@ -204,8 +204,6 @@ kbd {
   transition: opacity .2s;
 }
 .scene-label b { color: var(--on-dark-muted); font-weight: 500; margin-right: 3px; }
-.scene-label--accent { border-color: rgba(242, 103, 34, .7); }
-.scene-label--accent b { color: #FFB088; }
 .scene-label--mark { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
 .scene-badge {
   position: absolute; top: 12px; left: 12px; z-index: 3; padding: 5px 11px; border-radius: 999px;
@@ -474,12 +472,6 @@ kbd {
 
 /* Ô nhập khối lượng nước nằm trên thẻ sáng (Thí nghiệm), khác thẻ điều khiển tối. */
 .water-form input { width: 84px; }
-.water-form select {
-  padding: 6px 8px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .25);
-  background: rgba(0, 0, 0, .2); color: var(--sage-ink); font: inherit;
-}
-.water-form option { background: #fff; color: #161412; }
-.water-row select { border-color: var(--line); background: var(--surface); color: var(--ink); }
 .water-note { flex-basis: 100%; font-size: 12.5px; color: var(--sage-muted); }
 .water-row { margin-bottom: 14px; }
 .water-row .water-note { flex-basis: auto; color: var(--muted); }
@@ -539,7 +531,7 @@ kbd {
 .exp-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
 .exp-field { display: grid; gap: 5px; font-size: 13px; color: var(--muted); }
 .exp-field__row { display: flex; align-items: center; gap: 6px; color: var(--ink); }
-.exp-field input, .exp-field select { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; min-width: 0; }
+.exp-field input { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; min-width: 0; }
 .exp-field input { flex: 1; width: 100%; font-family: var(--mono); }
 .exp-steps { margin: 0; padding-left: 18px; font-size: 13px; color: var(--muted); display: grid; gap: 3px; }
 .exp-pin { width: 110px; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); }
@@ -1075,7 +1067,7 @@ html, body { overflow-x: clip; } /* chốt chặn cuối: không phần tử nà
   }
   .chat-panel .thread { min-height: 0; overscroll-behavior: contain; }
   /* iPhone tự phóng to trang khi bấm vào ô nhập chữ nhỏ hơn 16 px */
-  input, select, textarea { font-size: 16px !important; }
+  input, textarea { font-size: 16px !important; }
 }
 @media (hover: none) {
   /* mô hình 3D: vuốt ngang để xoay, vuốt dọc vẫn cuộn được trang */
@@ -1166,3 +1158,34 @@ html { touch-action: manipulation; }
 .calorimeter .target-row label { margin-right: 0; }
 .calorimeter .target-row label:not(:first-child) { margin-left: 10px; }
 @media (max-width: 480px) { .calorimeter .target-row label:not(:first-child) { margin-left: 0; } }
+
+/* ===================================================================== ô chọn (Select.tsx) */
+.select {
+  display: inline-flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 72px; padding: 6px 10px 6px 12px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font-weight: 500; white-space: nowrap;
+  transition: border-color .2s, box-shadow .2s;
+}
+.select svg { flex: none; color: var(--muted); transition: transform .2s; }
+.select.is-open { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(242, 103, 34, .16); }
+.select.is-open svg { transform: rotate(180deg); color: var(--accent); }
+.card .select:not(.control-card .select) { background: rgba(255, 255, 255, .55); }
+.control-card .select { background: rgba(0, 0, 0, .2); border-color: rgba(255, 255, 255, .25); color: var(--sage-ink); }
+.control-card .select svg { color: var(--sage-muted); }
+.exp-field .select { padding: 8px 10px 8px 12px; min-width: 76px; }
+.select-backdrop { position: fixed; inset: 0; z-index: 70; touch-action: none; }
+.select-menu {
+  position: fixed; z-index: 71; width: max-content; min-width: 190px; max-width: calc(100vw - 24px); margin: 0; padding: 6px; overflow-y: auto; overscroll-behavior: contain;
+  list-style: none; font-size: 14.5px; color: var(--ink); border: 1px solid rgba(255, 255, 255, .85); border-radius: 18px; outline: none;
+  background: linear-gradient(140deg, rgba(255, 255, 255, .95), rgba(250, 243, 234, .9)); -webkit-backdrop-filter: blur(22px) saturate(1.3); backdrop-filter: blur(22px) saturate(1.3);
+  box-shadow: 0 18px 44px rgba(50, 30, 12, .28), 0 2px 8px rgba(50, 30, 12, .12); transform-origin: top right;
+}
+.select-menu--up { transform-origin: bottom right; }
+.select-menu li { display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 0 8px 0 12px; border-radius: 12px; cursor: pointer; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+.select-menu li.is-active { background: rgba(60, 40, 20, .07); }
+.select-menu li[aria-selected='true'] { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+.select-menu__label { flex: 1; }
+.select-menu__hint { font-size: 12.5px; font-weight: 400; color: var(--muted); }
+.select-menu__check { flex: none; display: grid; place-items: center; width: 18px; color: var(--accent); }
+@media (max-width: 768px) { .select { min-height: 38px; font-size: 16px; } .select-menu li { min-height: 46px; font-size: 16px; } }
+@media (prefers-reduced-motion: no-preference) { .select-menu { animation: selectIn .16s cubic-bezier(.2, .8, .3, 1); } }
+@keyframes selectIn { from { opacity: 0; transform: scale(.94); } }

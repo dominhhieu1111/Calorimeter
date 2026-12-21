@@ -31,14 +31,11 @@ function SceneCard({ data, autoRotate, onToggleRotate, resetKey, onReset, active
   const massG = data.meta.water?.manualG ?? null;
   const state = useMemo<SceneState>(() => ({
     heightCm: isNum(massG) && vessel.areaCm2 > 0 ? massG / vessel.areaCm2 : null,
-    distanceCm: null,
     tempC: live?.t ?? null,
     powerW: live?.p ?? null,
-    sensorOk: false,
     capMl: vessel.capMl,
     areaCm2: vessel.areaCm2,
-    dEmptyCm: vessel.dEmptyCm,
-  }), [massG, live?.t, live?.p, vessel.capMl, vessel.areaCm2, vessel.dEmptyCm]);
+  }), [massG, live?.t, live?.p, vessel.capMl, vessel.areaCm2]);
 
   return (
     <Card id="mo-hinh" title="Mô hình 3D bình nhiệt lượng kế" icon="cube" className="span-8 scene-card" dark

@@ -1,28 +1,25 @@
 // Cảnh 3D bình nhiệt lượng kế dạng mặt cắt (Three.js, không dùng mô hình ngoài): bình giữ nhiệt 1,5 L có quai,
-// hộp mạch đen trên nắp (HC-SR04 nhìn xuống qua lỗ nắp), giống mô hình in 3D trong báo cáo.
+// hộp mạch đen trên nắp, dây đốt và đầu dò DS18B20 thả xuống nước, giống mô hình in 3D trong báo cáo.
 // Đơn vị thế giới: cm. Trục y hướng lên, đáy cốc trong ở y = 0.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
 export interface SceneState {
-  heightCm: number | null; // mực nước h
-  distanceCm: number | null; // khoảng cách cảm biến → mặt nước d
+  heightCm: number | null; // mực nước h, suy từ khối lượng nước nhập tay
   tempC: number | null;
   powerW: number | null;
-  sensorOk: boolean;
   capMl: number;
   areaCm2: number;
-  dEmptyCm: number;
 }
 
 export interface SceneLabels {
   h: HTMLElement;
-  d: HTMLElement;
   full: HTMLElement;
 }
 
 const CUT = THREE.MathUtils.degToRad(110); // Góc khoét mặt cắt
 const CUT_CENTER = THREE.MathUtils.degToRad(35); // Hướng mặt cắt (trùng góc nhìn mặc định)
+const BODY_CM = 27.6; // chiều cao thân bình
 const BUBBLES = 70;
 const DEFAULT_CAMERA = new THREE.Vector3(44, 33, 64);
 // Chỉ cho xoay quanh mặt cắt (±40°): xoay sang phía sau thì chỉ thấy vỏ tối, trông như bình bị che mất một nửa.
@@ -61,21 +58,19 @@ export class CalorimeterScene {
   private resizeObserver: ResizeObserver;
 
   private root = new THREE.Group();
-  private geometry = { R: 4.5, Ro: 6.7, top: 28.5, hFull: 23.6, sensorY: 30 };
+  private geometry = { R: 4.5, Ro: 6.7, top: 28.5, hFull: 23.6 };
   private water!: THREE.Mesh<THREE.CylinderGeometry, THREE.MeshPhysicalMaterial>;
   private waterTop!: THREE.Mesh<THREE.CircleGeometry, THREE.MeshStandardMaterial>;
   private heaterMat!: THREE.MeshStandardMaterial;
   private heaterLight!: THREE.PointLight;
   private bubbles!: THREE.InstancedMesh;
   private bubbleState: { x: number; z: number; y: number; v: number; s: number; phase: number; alive: boolean }[] = [];
-  private waves: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>[] = [];
   private dimH!: THREE.Line;
-  private dimD!: THREE.Line;
   private builtKey = '';
 
   private target = { h: 0, temp: 25, heat: 0 };
   private swingFlipAt = 0;
-  private view = { h: 15, temp: 25, heat: 0 };
+  private view = { h: 0, temp: 25, heat: 0 };
   private state: SceneState | null = null;
   private tmp = new THREE.Vector3();
   private tmpColor = new THREE.Color();
@@ -127,19 +122,18 @@ export class CalorimeterScene {
   }
 
   private build(s: SceneState) {
-    const key = `${s.capMl}|${s.areaCm2.toFixed(2)}|${s.dEmptyCm.toFixed(1)}`;
+    const key = `${s.capMl}|${s.areaCm2.toFixed(2)}`;
     if (key === this.builtKey) return;
     this.builtKey = key;
     this.clearRoot();
 
     const R = Math.sqrt(s.areaCm2 / Math.PI);
     const hFull = s.capMl / s.areaCm2;
-    const sensorY = Math.max(s.dEmptyCm, hFull + 3);
-    const top = Math.max(sensorY - 2.4, hFull * 1.06); // hết thân trụ, phía trên là vai + cổ bình
+    const top = Math.max(BODY_CM, hFull * 1.06); // hết thân trụ, phía trên là vai + cổ bình
     const Ro = R + 2.2; // bán kính ngoài thân bình
     const Ri = R + 0.35; // ruột inox
     const Rn = Math.max(R * 0.78, 3.2); // bán kính cổ bình
-    this.geometry = { R, Ro, top, hFull, sensorY };
+    this.geometry = { R, Ro, top, hFull };
     const thetaStart = CUT_CENTER + CUT / 2;
     const thetaLength = Math.PI * 2 - CUT;
     const g = this.root;
@@ -240,12 +234,12 @@ export class CalorimeterScene {
     cap.position.set(probe.position.x, top + 3, probe.position.z);
     g.add(cap);
 
-    // Vòng cổ + nắp ren (khoét mặt cắt), lỗ giữa cho sóng siêu âm
+    // Vòng cổ + nắp ren (khoét mặt cắt)
     const neckRing = new THREE.Mesh(new THREE.CylinderGeometry(Rn + 0.5, Rn + 0.5, 0.6, 72, 1, true, thetaStart, thetaLength), shellMat);
     neckRing.position.y = top + 1.7;
     g.add(neckRing);
     const capY = top + 2.0;
-    // Hộp mạch in 3D màu đen trên nắp: trong suốt một phần để thấy HC-SR04, có khe thoáng và dây cáp
+    // Hộp mạch in 3D màu đen trên nắp: trong suốt một phần, có khe thoáng và dây cáp
     const boxW = 2 * Ro + 0.8, boxD = 2 * Ro - 0.6, boxH = 4.4;
     const boxMat = new THREE.MeshPhysicalMaterial({ color: '#161514', roughness: 0.5, metalness: 0.1, transparent: true, opacity: 0.55, depthWrite: false });
     const box = new THREE.Mesh(new THREE.BoxGeometry(boxW, boxH, boxD), boxMat);
@@ -268,35 +262,6 @@ export class CalorimeterScene {
     ]);
     g.add(new THREE.Mesh(new THREE.TubeGeometry(cable, 60, 0.32, 10, false), new THREE.MeshStandardMaterial({ color: '#4a4744', roughness: 0.55 })));
 
-    // Cảm biến siêu âm HC-SR04 ở đáy hộp, nhìn xuống qua lỗ nắp
-    const pcbY = sensorY + 1.25;
-    const pcb = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.18, 2.1), new THREE.MeshStandardMaterial({ color: '#2457A6', roughness: 0.5 }));
-    pcb.position.set(0, pcbY + 0.1, 0);
-    g.add(pcb);
-    const canMat = new THREE.MeshStandardMaterial({ color: '#d9d6d1', metalness: 0.85, roughness: 0.3 });
-    const meshMat = new THREE.MeshStandardMaterial({ color: '#2b2622', roughness: 0.9 });
-    for (const x of [-1.3, 1.3]) {
-      const can = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 1.25, 28), canMat);
-      can.position.set(x, sensorY + 0.62, 0);
-      g.add(can);
-      const face = new THREE.Mesh(new THREE.CircleGeometry(0.72, 28), meshMat);
-      face.rotation.x = Math.PI / 2;
-      face.position.set(x, sensorY - 0.01, 0);
-      g.add(face);
-    }
-
-    // Sóng siêu âm: 3 vòng chạy xuống mặt nước và dội lại
-    this.waves = [0, 1, 2].map(() => {
-      const ring = new THREE.Mesh(
-        new THREE.RingGeometry(0.62, 0.8, 48),
-        new THREE.MeshBasicMaterial({ color: '#F26722', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }),
-      );
-      ring.rotation.x = -Math.PI / 2;
-      ring.renderOrder = 4;
-      g.add(ring);
-      return ring;
-    });
-
     // Bọt khí
     this.bubbles = new THREE.InstancedMesh(
       new THREE.SphereGeometry(1, 10, 8),
@@ -307,11 +272,10 @@ export class CalorimeterScene {
     this.bubbleState = Array.from({ length: BUBBLES }, () => ({ x: 0, z: 0, y: 0, v: 0, s: 0, phase: 0, alive: false }));
     g.add(this.bubbles);
 
-    // Đường kích thước h và d (cập nhật theo hướng camera mỗi khung hình)
+    // Đường kích thước h (cập nhật theo hướng camera mỗi khung hình)
     const dimMat = new THREE.LineBasicMaterial({ color: '#F2EFE9', transparent: true, opacity: 0.85 });
     this.dimH = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), dimMat);
-    this.dimD = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineDashedMaterial({ color: '#F26722', dashSize: 0.5, gapSize: 0.35 }));
-    g.add(this.dimH, this.dimD);
+    g.add(this.dimH);
 
     this.controls.target.set(0, (top + 6.4) * 0.47, 0);
     this.controls.update();
@@ -333,7 +297,7 @@ export class CalorimeterScene {
     this.state = s;
     this.build(s);
     const { top } = this.geometry;
-    // Không có số đo mực nước (HC-SR04 mất sóng / ESP32 mất kết nối): không vẽ nước cũ, khớp với ô "-- ml".
+    // Chưa nhập khối lượng nước: không vẽ nước.
     this.target.h = s.heightCm !== null ? THREE.MathUtils.clamp(s.heightCm, 0, top - 0.2) : 0;
     if (s.tempC !== null) this.target.temp = s.tempC;
     this.target.heat = s.powerW !== null ? THREE.MathUtils.clamp(s.powerW / 60, 0, 1) : 0;
@@ -406,7 +370,7 @@ export class CalorimeterScene {
       this.renderer.render(this.scene, this.camera);
       return;
     }
-    const { R, sensorY } = this.geometry;
+    const { R } = this.geometry;
     const v = this.view;
     const ease = (rate: number) => Math.min(1, dt * rate);
     v.h += (this.target.h - v.h) * ease(3);
@@ -434,8 +398,7 @@ export class CalorimeterScene {
     this.heaterLight.intensity = v.heat * 60;
 
     this.updateBubbles(dt, h, R);
-    this.updateWaves(t, h, sensorY);
-    this.updateDimensions(h, sensorY);
+    this.updateDimensions(h);
 
     // Tự xoay qua lại trong khoảng cho phép thay vì quay tròn
     if (this.controls.autoRotate) {
@@ -448,7 +411,7 @@ export class CalorimeterScene {
     }
     this.controls.update();
     this.renderer.render(this.scene, this.camera);
-    this.updateLabels(h, sensorY);
+    this.updateLabels(h);
   }
 
   private updateBubbles(dt: number, h: number, R: number) {
@@ -474,40 +437,18 @@ export class CalorimeterScene {
     this.bubbles.instanceMatrix.needsUpdate = true;
   }
 
-  private updateWaves(t: number, h: number, sensorY: number) {
-    const active = this.state?.sensorOk && sensorY - h > 0.8;
-    this.waves.forEach((ring, k) => {
-      if (!active) {
-        ring.material.opacity = 0;
-        return;
-      }
-      const ph = (t / 1.4 + k / 3) % 1;
-      const down = ph < 0.5;
-      const q = down ? ph / 0.5 : (ph - 0.5) / 0.5;
-      ring.position.set(down ? -1.3 * (1 - q) : 1.3 * q, down ? sensorY - (sensorY - h) * q : h + (sensorY - h) * q, 0);
-      ring.scale.setScalar(down ? 1 + q * 1.8 : 2.8 - q * 1.8);
-      ring.material.color.set(down ? '#F26722' : '#F2EFE9');
-      ring.material.opacity = (down ? 0.85 : 0.6) * (1 - q * 0.5);
-    });
-  }
-
   // Đặt đường kích thước ở bên phải theo hướng nhìn của camera.
-  private updateDimensions(h: number, sensorY: number) {
+  private updateDimensions(h: number) {
     const right = this.tmp.setFromMatrixColumn(this.camera.matrixWorld, 0).setY(0).normalize().multiplyScalar(this.geometry.Ro + 2.4);
-    const setLine = (line: THREE.Line, y0: number, y1: number) => {
-      const pos = line.geometry.getAttribute('position') as THREE.BufferAttribute;
-      pos.setXYZ(0, right.x, y0, right.z);
-      pos.setXYZ(1, right.x, y1, right.z);
-      pos.needsUpdate = true;
-      line.geometry.computeBoundingSphere();
-    };
-    setLine(this.dimH, 0, h);
-    setLine(this.dimD, h, sensorY);
-    this.dimD.computeLineDistances();
-    this.dimD.visible = !!this.state?.sensorOk;
+    const pos = this.dimH.geometry.getAttribute('position') as THREE.BufferAttribute;
+    pos.setXYZ(0, right.x, 0, right.z);
+    pos.setXYZ(1, right.x, h, right.z);
+    pos.needsUpdate = true;
+    this.dimH.geometry.computeBoundingSphere();
+    this.dimH.visible = this.water.visible;
   }
 
-  private updateLabels(h: number, sensorY: number) {
+  private updateLabels(h: number) {
     const w = this.container.clientWidth;
     const hh = this.container.clientHeight;
     const right = this.tmp.setFromMatrixColumn(this.camera.matrixWorld, 0).setY(0).normalize();
@@ -517,8 +458,7 @@ export class CalorimeterScene {
       el.style.opacity = visible && p.z < 1 ? '1' : '0';
     };
     const off = this.geometry.Ro + 2.4;
-    place(this.labels.h, right.x * (off + 2.6), h / 2, right.z * (off + 2.6), this.view.h > 0.5);
-    place(this.labels.d, right.x * (off + 2.6), (h + sensorY) / 2, right.z * (off + 2.6), !!this.state?.sensorOk);
+    place(this.labels.h, right.x * (off + 2.6), h / 2, right.z * (off + 2.6), this.state?.heightCm != null && this.view.h > 0.5);
     const left = -(this.geometry.R + 1.6);
     place(this.labels.full, right.x * left, this.geometry.hFull, right.z * left);
   }

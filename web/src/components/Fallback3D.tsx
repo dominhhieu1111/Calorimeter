@@ -4,7 +4,7 @@ import type { SceneState } from '../scene/CalorimeterScene';
 // Hình tĩnh khi trình duyệt không hỗ trợ WebGL: vẫn thể hiện mực nước và màu theo nhiệt độ.
 export function Fallback3D({ state }: { state: SceneState }) {
   const hFull = state.capMl / state.areaCm2;
-  const top = Math.max(state.dEmptyCm - 1.6, hFull * 1.06);
+  const top = Math.max(28.4, hFull * 1.06);
   const level = isNum(state.heightCm) ? clamp(state.heightCm / top, 0, 1) : 0;
   const k = isNum(state.tempC) ? clamp((state.tempC - 20) / 55, 0, 1) : 0;
   const hue = 205 - 185 * k; // xanh lạnh → cam nóng, cùng thang với cảnh 3D
@@ -23,9 +23,7 @@ export function Fallback3D({ state }: { state: SceneState }) {
         <line x1="100" x2="220" y1={fullY} y2={fullY} stroke="#F26722" strokeDasharray="5 4" strokeWidth="2" />
         <text x="226" y={fullY + 4} fill="#F2EFE9" fontSize="12">1,5 L</text>
         <rect x="60" y="38" width="200" height="14" rx="4" fill="#171513" />
-        <rect x="135" y="16" width="50" height="10" rx="2" fill="#2457A6" />
-        <circle cx="148" cy="31" r="6" fill="#d9d6d1" />
-        <circle cx="172" cy="31" r="6" fill="#d9d6d1" />
+        <rect x="100" y="10" width="120" height="28" rx="5" fill="#2b2622" />
       </svg>
       <p className="scene-fallback__note">Trình duyệt không hỗ trợ WebGL, đang hiển thị hình tĩnh.</p>
     </div>

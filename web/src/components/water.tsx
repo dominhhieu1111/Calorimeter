@@ -5,15 +5,17 @@ import { fmt } from '../format';
 import { readPin, savePin } from '../pin';
 import type { Dashboard } from '../types';
 import { Icon } from './Icon';
+import { Select } from './Select';
 
 // Đơn vị để nhập; máy chủ luôn lưu bằng gam. Nước: 1 ml ≈ 1 g.
 export const UNITS = [
-  { id: 'g', label: 'g', g: 1 },
-  { id: 'kg', label: 'kg', g: 1000 },
-  { id: 'lang', label: 'lạng', g: 100 },
-  { id: 'ml', label: 'ml', g: 1 },
-  { id: 'l', label: 'lít', g: 1000 },
+  { id: 'g', label: 'g', hint: 'gam', g: 1 },
+  { id: 'kg', label: 'kg', hint: '1000 g', g: 1000 },
+  { id: 'lang', label: 'lạng', hint: '100 g', g: 100 },
+  { id: 'ml', label: 'ml', hint: '≈ 1 g', g: 1 },
+  { id: 'l', label: 'lít', hint: '≈ 1000 g', g: 1000 },
 ];
+export const unitOptions = (units: { id: string; label: string; hint: string }[]) => units.map((u) => ({ value: u.id, label: u.label, hint: u.hint }));
 const UNIT_KEY = 'nlk-water-unit';
 const MIN_G = 50;
 const MAX_G = 5000;
@@ -22,7 +24,7 @@ export const unitById = (id: string | null) => UNITS.find((u) => u.id === id) ??
 const inUnit = (g: number, unitG: number) => String(Number((g / unitG).toFixed(3)));
 
 // Nhập theo mực nước đo bằng thước (cm) thay cho cân: đổi ra gam theo tiết diện bình. Cân vẫn chính xác hơn.
-const CM_UNIT = { id: 'cm', label: 'cm (mực nước)', g: 0 };
+const CM_UNIT = { id: 'cm', label: 'cm', hint: 'mực nước', g: 0 };
 
 function loadFormUnit() {
   try {
@@ -117,9 +119,7 @@ export function WaterForm({ data, className = '', onSaved }: { data: Dashboard; 
       <label htmlFor={id}><Icon name="drop" size={16} /> Lượng nước</label>
       <input id={id} type="number" inputMode="decimal" min={MIN_G / ug} max={MAX_G / ug} step="any" value={draft}
         placeholder={unit.id === 'cm' ? 'đo bằng thước' : 'cân trước'} onChange={(e) => setDraft(e.target.value)} />
-      <select aria-label="Đơn vị" value={unit.id} onChange={(e) => changeUnit(e.target.value)}>
-        {units.map((u) => <option key={u.id} value={u.id}>{u.label}</option>)}
-      </select>
+      <Select label="Đơn vị" value={unit.id} onChange={changeUnit} options={unitOptions(units)} />
       {needPin && (
         <input type="password" inputMode="numeric" autoComplete="off" aria-label="Mã PIN" placeholder="PIN"
           value={pinDraft} onChange={(e) => setPinDraft(e.target.value)} autoFocus />
