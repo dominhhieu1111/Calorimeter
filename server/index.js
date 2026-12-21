@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { monitorEventLoopDelay, performance } from 'node:perf_hooks';
 import { createApp } from './app.js';
 import { pickModel, resolveProvider } from './lib/chat.js';
+import { startKeepAwake } from './lib/keepawake.js';
 import { MqttConfigError, createMqttBridge, loadMqttConfig } from './lib/mqtt.js';
 import { DashboardService } from './lib/service.js';
 import { SampleStore } from './lib/store.js';
@@ -61,6 +62,7 @@ if (env.AI_API_KEY) {
 const server = app.listen(port, () => {
   console.info(`[http] Dashboard chạy tại http://localhost:${port} (chế độ: ${service.mode})`);
 });
+const stopKeepAwake = startKeepAwake({ env });
 
 // Nhịp tim mỗi 5 phút: cho biết tiến trình còn sống, có nhận request không, có bị nghẽn không.
 // Nếu trang treo mà log vẫn có dòng [alive] thì lỗi nằm ở đường mạng của Render, không phải ở server.
@@ -98,6 +100,7 @@ async function shutdown(signal) {
   console.info(`[http] Nhận ${signal}, đang tắt...`);
   clearInterval(timer);
   clearInterval(heartbeat);
+  stopKeepAwake?.();
   setTimeout(() => process.exit(0), 5000).unref();
   await bridge?.end();
   server.close(() => process.exit(0));

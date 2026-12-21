@@ -4,7 +4,7 @@ services:
   - type: web
     name: binh-nhiet-luong-ke
     runtime: node
-    plan: free # Free sẽ ngủ sau ~15 phút không có request; xem README mục "Giới hạn gói Free"
+    plan: free # Free ngủ sau ~15 phút không có request, server tự gọi mình mỗi 10 phút (KEEP_AWAKE=off để tắt); xem README mục "Giới hạn gói Free"
     region: singapore
     buildCommand: npm ci --include=dev && npm run build
     startCommand: npm start

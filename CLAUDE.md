@@ -124,6 +124,7 @@ Cần `secrets.h` thật mới biên dịch được (thiếu thì `#error "Chua
 - `lib/energy.js` (Q, c đo, khối lượng đang dùng), `anomaly.js` (luật cảnh báo, có `heat_loss` khi c đo > 2 × 4180),
   `regression.js` (dự đoán: hồi quy tuyến tính 15 phút), `chat.js` (Groq: Llama 3.3, dự phòng GPT-OSS; lỗi thì trợ lý
   nội bộ), `validate.js`.
+- `lib/keepawake.js`: trên Render tự gọi `/api/health` của mình mỗi 10 phút để gói Free không ngủ (`KEEP_AWAKE=off` để tắt; chạy máy nhà thì không gọi).
 - API chính: `GET /api/dashboard`, `/api/live`, `/api/run?sec=`, `POST /api/control` và `POST /api/water`
   (header `X-Control-PIN` khi có `CONTROL_PIN`), `POST /api/calorimeter` (chế độ, m_b, T_phòng, ngưỡng; cần PIN), `POST /api/chat`, `POST /api/ingest` (HTTP, `DEVICE_KEY`).
 
@@ -138,7 +139,7 @@ markdown đậm/mã). Giao diện đã lược bớt chữ thừa — giữ gọ
 
 ```
 npm ci            # cài
-npm test          # 75 test
+npm test          # 78 test
 npm run typecheck
 npm run build     # typecheck + vite build ra dist/
 npm start         # chạy server (SIMULATE=on để chạy dữ liệu giả)

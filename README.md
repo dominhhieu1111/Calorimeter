@@ -232,8 +232,9 @@ Không commit `.env`. Mẫu cấu hình nằm trong [`.env.example`](.env.exampl
 ## 10. Giới hạn gói Free của Render (đọc kỹ trước khi nói "24/7")
 
 - **Service ngủ** sau khoảng 15 phút không có request. Request đầu tiên sau đó mất khoảng 30–60 s để thức dậy.
-  - Nếu ESP32 gửi đều đặn mỗi 5 s, chính các request này giữ service thức. Khi ESP32 tắt, service sẽ ngủ.
-  - Có thể dùng cron ping (ví dụ cron-job.org gọi `GET /api/health` mỗi 10 phút). Lưu ý giờ chạy miễn phí mỗi tháng có giới hạn: xem bảng giá hiện hành của Render.
+  - `server/lib/keepawake.js`: trên Render, server tự gọi `GET /api/health` qua địa chỉ công khai của mình mỗi 10 phút để không ngủ. Tắt bằng biến môi trường `KEEP_AWAKE=off`.
+  - Cách này chỉ giữ thức khi server đang chạy. Nếu Render đã cho ngủ hoặc tắt service thì phải có người mở trang (hoặc cron bên ngoài gọi vào) mới dậy.
+  - Chạy suốt tháng tốn tới 744 giờ. Giờ chạy miễn phí mỗi tháng có giới hạn: xem bảng giá hiện hành của Render.
   - Muốn chạy 24/7 thật sự, nâng lên gói **Starter**.
 - **Ổ đĩa không bền:** khi redeploy hoặc restart, `data/samples.ndjson` bị xoá trên gói Free. Muốn giữ lịch sử, gắn **Persistent Disk** (gói trả phí) rồi đặt `DATA_DIR` trỏ vào đó, hoặc chấp nhận dashboard bắt đầu lại từ mẫu kế tiếp.
 - **Một instance:** rate limit và số liệu nằm trong RAM của instance đó. Không scale ngang được nếu chưa thêm DB dùng chung.

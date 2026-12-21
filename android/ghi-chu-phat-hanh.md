@@ -2,7 +2,8 @@
 
 Tải file `.apk` ở mục **Assets** bên dưới. Cần Android 7.0 trở lên và có Internet.
 
-**Có gì mới (v1.14.1)**
+**Có gì mới (v1.14.2)**
+- Máy chủ tự giữ thức, mở app không còn phải chờ khoảng 1 phút như trước (trừ khi máy chủ vừa khởi động lại).
 - Menu chọn đơn vị (g, kg, lạng…) và chất thả vào có giao diện mới, bung ngay cạnh ô bấm thay cho bảng chọn mặc định của Android.
 - Mô hình 3D bỏ cảm biến HC-SR04 cho khớp với bình thật; chưa nhập lượng nước thì không vẽ nước.
 
