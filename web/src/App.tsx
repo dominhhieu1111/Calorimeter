@@ -197,10 +197,10 @@ export default function App() {
       case 'thi-nghiem':
         return (
           <>
-            <RunCard data={d} refresh={retry} />
+            <RunCard data={d} />
             <ExperimentCard data={d} refresh={retry} />
             <HistoryCard data={d} range={range} onRange={setRange} />
-            <EnergyCard energy={d.insights.energy} cal={d.meta.calorimeter} />
+            <EnergyCard energy={d.insights.energy} />
           </>
         );
       case 'phan-tich':

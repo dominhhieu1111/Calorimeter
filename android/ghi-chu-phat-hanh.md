@@ -2,10 +2,10 @@
 
 Tải file `.apk` ở mục **Assets** bên dưới. Cần Android 7.0 trở lên và có Internet.
 
-**Có gì mới (v1.14.2)**
-- Máy chủ tự giữ thức, mở app không còn phải chờ khoảng 1 phút như trước (trừ khi máy chủ vừa khởi động lại).
-- Menu chọn đơn vị (g, kg, lạng…) và chất thả vào có giao diện mới, bung ngay cạnh ô bấm thay cho bảng chọn mặc định của Android.
-- Mô hình 3D bỏ cảm biến HC-SR04 cho khớp với bình thật; chưa nhập lượng nước thì không vẽ nước.
+**Có gì mới (v1.15.0)**
+- Trở lại cách đo cũ: chỉ cần nhập lượng nước rồi bật PTC, không còn bước hiệu chuẩn bình và nhập khối lượng bình.
+- Thất thoát nhiệt lấy trung bình của mức cao nhất và thấp nhất đo được lúc nước nguội. Tắt PTC xong hãy khuấy đều và để nguyên nước khoảng 5 phút.
+- ΔT tính tới đỉnh nhiệt độ sau khi tắt PTC. Đổ nước ra sau khi đo xong thì c vẫn giữ nguyên.
 
 **Cài đặt**
 1. Mở file `.apk` trên điện thoại.
