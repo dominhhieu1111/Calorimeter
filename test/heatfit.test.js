@@ -171,14 +171,14 @@ test('nhiệt độ lúc đầu vọt nhanh rồi chậm lại (nước nóng kh
   assert.ok(r.cFit === null || r.cFitErrPct > -10, `sai số ${r.cFitErrPct} %`);
 });
 
-test('c hiện sớm: khoảng 3–4 phút sau khi bật đã có c (tạm tính), đun đủ lâu thì hết tạm tính', () => {
+test('c hiện sớm: khoảng 3–4 phút sau khi bật đã có c, đang đun thì luôn ghi tạm tính', () => {
   const full = simulate({ massG: 500, lossWK: 0.4, coolS: 0 });
   const at = (sec) => heatFitSummary(full.filter((x) => x.sec <= sec), { massAvgG: 500 });
   const early = at(240);
   assert.ok(isFinite(early.cFit), `4 phút: ${JSON.stringify(early)}`);
   assert.equal(early.fitProvisional, true);
   assert.ok(Math.abs(early.cFitErrPct) < 15, `4 phút sai số ${early.cFitErrPct} %`);
-  assert.equal(at(1200).fitProvisional, false);
+  assert.equal(at(1200).fitProvisional, true);
 });
 
 test('tắt PTC: c vẫn hiện liên tục (giữ theo đoạn đun, có thời gian chờ), sau đó dùng đoạn nguội', () => {
@@ -204,5 +204,19 @@ test('nước nguội không đều (đầu dò nằm trong lớp nước nóng)
     const r = heatFitSummary(s.filter((x) => x.sec <= sec), { massAvgG: 1000 });
     assert.ok(isFinite(r.cFit), `${sec} s: ${JSON.stringify(r)}`);
     assert.ok(r.cFitErrPct > -10, `${sec} s: sai số ${r.cFitErrPct} %`);
+  }
+});
+
+test('đang đun mà nhiệt độ lúc đứng yên lúc nhảy vọt (nước trộn từng đợt): c không bị kéo xuống âm', () => {
+  // Đầu dò đọc trễ: giữ nguyên 80 s rồi nhảy tới nhiệt độ thật.
+  const real = simulate({ massG: 700, lossWK: 0.15, powerW: 33, heatS: 2400, coolS: 0 });
+  let held = real[0].t;
+  const s = real.map((x) => {
+    if (x.sec % 80 === 0) held = x.t;
+    return { ...x, t: held };
+  });
+  for (const sec of [800, 1600, 2400]) {
+    const r = heatFitSummary(s.filter((x) => x.sec <= sec), { massAvgG: 700 });
+    assert.ok(r.cFitErrPct > 0 && r.cFitErrPct < 15, `${sec} s: sai số ${r.cFitErrPct} %`);
   }
 });

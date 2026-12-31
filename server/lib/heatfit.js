@@ -1,36 +1,21 @@
-// Nhiệt dung riêng của nước đo theo phương trình cân bằng năng lượng từng lúc (không chỉ đầu – cuối):
+// Nhiệt dung riêng của nước đo theo cân bằng năng lượng:
 //
-//     P − P_bay hơi = H·dT/dt + k·(T − T₀)
+//     Q tỏa = H·ΔT + nhiệt thất thoát,   H = m·c + C_b (nước + bình, dây đốt, đầu dò; J/K)
 //
-//   H  = m·c + C_b : nhiệt dung của nước + bình, dây đốt, đầu dò (J/K)
-//   k  : hệ số thất thoát nhiệt ra môi trường (W/K); nhiệt độ phòng ước lượng từ đoạn nguội, không có thì coi ≈ T₀
-//
-// Cách cũ c = Q tỏa / (m·ΔT) coi mọi nhiệt đều vào nước nên sai lớn: nhiệt thất thoát, nhiệt làm nóng dây đốt
-// lúc mới bật (nước chưa kịp nóng), nhiệt làm nóng vỏ bình đều bị tính thành nhiệt của nước. Ở đây:
-//   • tốc độ tăng nhiệt dT/dt lấy bằng hồi quy tuyến tính trong cửa sổ ±60 s (khử nhiễu DS18B20);
-//   • bỏ 150 s đầu sau khi bật PTC (dây đốt đang tự nóng lên) và 150 s đầu sau khi tắt (dây đốt nhả nhiệt còn tích);
-//   • đang đun: H = ΣP/Σ(dT/dt), chưa trừ thất thoát (tạm tính);
+//   • đang đun, hoặc vừa tắt mà nước chưa nguội đủ lâu: H = Q tỏa / ΔT, chưa trừ thất thoát nên chỉ là "tạm tính"
+//     (bản cũ lấy ΣP/Σ(dT/dt) và bỏ các điểm nhiệt độ đứng yên, giữ điểm nhảy vọt, nên c thấp hơn thật tới 7 %);
 //   • tắt PTC xong, nước đã qua đỉnh nhiệt độ và bắt đầu nguội: đo tốc độ nguội trên từng cửa sổ 2 phút, lấy
 //     thất thoát = (cao nhất + thấp nhất) / 2 rồi tính H = Q tỏa / (ΔT tới đỉnh + a·∫(T − T₀)dt), xem lossRange();
+//   • không trừ nhiệt bay hơi ước tính: đoạn nguội đo được đã gồm cả phần này;
 //   • C_b (nhiệt dung bình) suy từ các lần đo với khối lượng nước khác nhau: H = c·m + C_b (phương pháp hai khối
 //     lượng), không cần biết trước c của nước nên không vòng vo.
 import { isNum, mean, round } from './stats.js';
 import { WATER_C } from './heat.js';
 
-export const FIT_WINDOW_S = 60; // nửa cửa sổ tính dT/dt (ngắn hơn thì nhiễu, C_bình lệch)
-const STRIDE_S = 5; // khoảng cách giữa các điểm khớp
-// Bỏ lúc dây đốt mới bật (nó đang tự nóng, nước chưa kịp nhận nhiệt): bỏ ít nhất 60 s, rồi chờ tới khi nước
-// thật sự nóng lên — tốc độ tăng nhiệt đạt nửa mức lí thuyết P/(m·4180) — mới lấy điểm (tối đa chờ 240 s).
-// Không biết khối lượng nước thì bỏ cố định 150 s.
-const MIN_WARMUP_S = 60;
-const MAX_WARMUP_S = 240;
-const WARMUP_S = 150;
-const AFTER_OFF_S = 120; // bỏ sau khi tắt PTC (dây đốt còn nhả nhiệt)
 const MAX_GAP_S = 30;
-const MIN_HEAT_POINTS = 4; // ≥ 20 s đun ổn định
-const SETTLED_S = 300; // khớp đủ 5 phút ...
-const SETTLED_SPAN_C = 3; // ... và nhiệt độ tăng ≥ 3 °C thì kết quả hết là "tạm tính"
-const MIN_SPAN_C = 0.3; // nhiệt độ phải tăng ít nhất 0,3 °C trong đoạn dùng để khớp (DS18B20 bước 0,0625 °C)
+const MIN_HEAT_S = 180; // PTC bật ít nhất 3 phút (dây đốt tự nóng lên trước rồi mới truyền cho nước) ...
+const MIN_SPAN_C = 0.5; // ... và nước nóng thêm ít nhất 0,5 °C thì mới tính c (DS18B20 bước 0,0625 °C)
+const SETTLED_SPAN_C = 3; // đun tăng chưa tới 3 °C thì kết quả sau khi nguội vẫn là "tạm tính"
 // Đoạn nguội: chia thành các cửa sổ 2 phút lệch nhau 30 s, tính từ đỉnh nhiệt độ.
 const LOSS_WIN_S = 120;
 const LOSS_STRIDE_S = 30;
@@ -39,7 +24,7 @@ const COOL_MAX_S = 1500; // chỉ xét 25 phút sau khi tắt; quá thì kết q
 const SETTLE_WINDOWS = 5; // nước từng trộn không đều thì đòi thêm cửa sổ để chắc là đã ổn định
 const DUMP_C = 1; // nhiệt độ tụt ≥ 1 °C trong 30 s: đã đổ nước hoặc nhấc đầu dò ra, bỏ từ đó
 // Sớm nhất bao lâu sau khi tắt PTC thì có đủ cửa sổ (nước thường còn nóng lên thêm nên có thể lâu hơn).
-export const COOL_READY_S = LOSS_WIN_S + (LOSS_MIN_WINDOWS - 1) * LOSS_STRIDE_S;
+const COOL_READY_S = LOSS_WIN_S + (LOSS_MIN_WINDOWS - 1) * LOSS_STRIDE_S;
 const MIN_MASS_SPREAD_G = 150;
 const C_MIN = 2000; // c hiệu chỉnh hợp lí phải nằm trong khoảng này
 const C_MAX = 12000; // các lần đo phải chênh khối lượng ít nhất 150 g mới tách được C_b
@@ -63,65 +48,23 @@ function lineAt(xs, ys, x0) {
 }
 
 // Các điểm (dT/dt, T − T₀, P có ích) của một lần đo. samples: mẫu của đúng một lần đo, theo thời gian.
-export function fitPoints(samples, { massG = null } = {}) {
-  const list = samples.filter((s) => isNum(s.ts) && isNum(s.t) && isNum(s.p)).sort((a, b) => a.ts - b.ts);
-  if (list.length < 10) return { points: [], t0: null };
-  const t0 = isNum(list[0].t0) ? list[0].t0 : list[0].t;
-  // Mốc đổi trạng thái PTC (bật/tắt) và khoảng mất dữ liệu: cửa sổ không được vắt qua.
-  const segStart = new Array(list.length);
-  let start = list[0].ts;
-  for (let k = 0; k < list.length; k++) {
-    if (k > 0 && (heaterOf(list[k]) !== heaterOf(list[k - 1]) || list[k].ts - list[k - 1].ts > MAX_GAP_S * 1000)) start = list[k].ts;
-    segStart[k] = start;
+// Nhiệt dung H chưa trừ thất thoát: Q tỏa / ΔT. Đã tắt PTC thì lấy nhiệt độ cao nhất từ lúc tắt, nên nước nguội đi
+// hay bị đổ ra kết quả cũng không nhảy. Trả null khi mới đun, chưa đủ nóng.
+export function heatRatio(samples) {
+  const list = samples.filter((s) => isNum(s.ts) && isNum(s.t)).sort((x, y) => x.ts - y.ts);
+  let lastOn = -1;
+  let onS = 0;
+  for (let n = 0; n < list.length; n++) {
+    if (!heaterOf(list[n])) continue;
+    if (n > 0 && heaterOf(list[n - 1])) onS += Math.min(MAX_GAP_S, (list[n].ts - list[n - 1].ts) / 1000);
+    lastOn = n;
   }
-  const points = [];
-  const h0 = isNum(massG) && massG >= 50 ? (massG / 1000) * WATER_C : null; // nhiệt dung ước lượng để biết nước đã nóng lên chưa
-  const started = new Set(); // các đoạn bật PTC đã qua lúc khởi động
-  let nextTs = -Infinity;
-  let lo = 0;
-  let hi = 0;
-  for (let k = 0; k < list.length; k++) {
-    const c = list[k];
-    if (c.ts < nextTs) continue;
-    const on = heaterOf(c);
-    const since = (c.ts - segStart[k]) / 1000 - FIT_WINDOW_S; // giây từ lúc đổi trạng thái tới mép trái cửa sổ
-    if (since < (on ? (h0 ? MIN_WARMUP_S : WARMUP_S) : AFTER_OFF_S)) continue;
-    while (list[lo].ts < c.ts - FIT_WINDOW_S * 1000) lo++;
-    while (hi + 1 < list.length && list[hi + 1].ts <= c.ts + FIT_WINDOW_S * 1000) hi++;
-    // Cửa sổ phải đủ hai phía, cùng một đoạn (không đổi trạng thái PTC, không mất dữ liệu).
-    if (c.ts + FIT_WINDOW_S * 1000 - list[hi].ts > 4000 || segStart[hi] !== segStart[k]) continue;
-    const win = list.slice(lo, hi + 1);
-    if (win.length < 10) continue;
-    const line = lineAt(win.map((s) => (s.ts - c.ts) / 1000), win.map((s) => s.t), 0);
-    if (!line) continue;
-    const pMean = mean(win.map((s) => s.p));
-    if (on && h0 && !started.has(segStart[k])) {
-      if (line.slope < (0.5 * pMean) / h0 && since < MAX_WARMUP_S) continue;
-      started.add(segStart[k]);
-    }
-    // Nhiệt hơi nước mang đi trong cửa sổ (qv cộng dồn, J).
-    const a = win[0];
-    const b = win[win.length - 1];
-    const pEvap = isNum(a.qv) && isNum(b.qv) && b.ts > a.ts ? Math.max(0, (b.qv - a.qv) / ((b.ts - a.ts) / 1000)) : 0;
-    points.push({ sec: isNum(c.sec) ? c.sec : null, on, slope: line.slope, dT: line.value - t0, y: (on ? pMean : 0) - pEvap });
-    nextTs = c.ts + STRIDE_S * 1000;
-  }
-  return { points, t0 };
-}
-
-// Nhiệt dung H lúc đang đun: ΣP/Σ(dT/dt), coi k = 0. c còn lệch dương do thất thoát nhưng ổn định, không nhảy.
-export function fitHeatCapacity(points) {
-  const heat = points.filter((q) => q.on && isNum(q.slope) && isNum(q.dT) && isNum(q.y) && q.slope > 0);
-  if (heat.length < MIN_HEAT_POINTS) return null;
-  const temps = heat.map((q) => q.dT);
-  const spanC = Math.max(...temps) - Math.min(...temps);
-  if (spanC < MIN_SPAN_C) return null;
-  const sy = heat.reduce((a, q) => a + q.y, 0);
-  const ss = heat.reduce((a, q) => a + q.slope, 0);
-  if (!(ss > 0) || !(sy > 0)) return null;
-  const ratios = heat.map((q) => q.y / q.slope).sort((a, b) => a - b);
-  const iqr = ratios[Math.floor(ratios.length * 0.75)] - ratios[Math.floor(ratios.length * 0.25)];
-  return { H: sy / ss, k: 0, seH: iqr / Math.sqrt(heat.length), heatPoints: heat.length, spanC };
+  if (lastOn < 0 || onS < MIN_HEAT_S) return null;
+  const end = list.at(-1);
+  const t0 = isNum(end.t0) ? end.t0 : list[0].t;
+  const dT = Math.max(...list.slice(lastOn).map((s) => s.t)) - t0;
+  if (!isNum(end.qe) || !(end.qe > 0) || !(dT >= MIN_SPAN_C)) return null;
+  return { H: end.qe / dT, dT };
 }
 
 // Thất thoát nhiệt đo từ đoạn nguội sau khi tắt PTC. Mỗi cửa sổ 2 phút cho một hệ số a = |dT/dt| / (T − T₀) (1/s);
@@ -217,11 +160,9 @@ export function vesselFromRuns(runs) {
 // Kết quả cho thẻ năng lượng. massAvgG: khối lượng nước trung bình (đã trừ nửa lượng bay hơi).
 // Sau khi tắt PTC, c vẫn hiện liên tục: chưa đủ đoạn nguội thì giữ kết quả đoạn đun (coolWaitSec: ít nhất còn bao lâu).
 export function heatFitSummary(samples, { massAvgG = null, runs = [] } = {}) {
-  const { points } = fitPoints(samples, { massG: massAvgG });
   const vessel = vesselFromRuns(runs);
-  const heatFit = fitHeatCapacity(points);
   const cool = lossRange(samples);
-  const fit = cool ? { H: cool.H, k: cool.k, seH: null } : heatFit;
+  const fit = cool ?? heatRatio(samples);
   // PTC đang tắt mà chưa dùng được đoạn nguội: còn bao nhiêu giây.
   const list = samples.filter((s) => isNum(s.ts)).sort((a, b) => a.ts - b.ts);
   let coolWaitSec = null;
@@ -233,13 +174,13 @@ export function heatFitSummary(samples, { massAvgG = null, runs = [] } = {}) {
   }
   const base = {
     cFit: null, cFitErrPct: null, cFitUncert: null, heatCapJK: null, lossWK: null, vesselJK: vessel ? round(vessel.vesselJK, 0) : null,
-    vesselRuns: vessel?.runs ?? 0, cTwoMass: vessel ? round(vessel.cTwoMass, 0) : null, fitHeatPoints: heatFit?.heatPoints ?? 0,
+    vesselRuns: vessel?.runs ?? 0, cTwoMass: vessel ? round(vessel.cTwoMass, 0) : null,
     fitCoolUsed: Boolean(cool), lossLowWK: round(cool?.kLow, 3), lossHighWK: round(cool?.kHigh, 3), tPeak: round(cool?.tPeak, 2),
     lossFitJ: round(cool?.lossJ, 1), coolWaitSec, fitReason: null, fitProvisional: null,
   };
-  if (!fit) return { ...base, fitReason: points.length ? 'short' : 'no_data' };
-  // Mới đun ít (dưới 5 phút dữ liệu hoặc nhiệt độ tăng chưa tới 3 °C): kết quả còn đổi, hiện kèm chữ "tạm tính".
-  const provisional = cool ? cool.dT < SETTLED_SPAN_C : fit.heatPoints * STRIDE_S < SETTLED_S || !(fit.spanC >= SETTLED_SPAN_C);
+  if (!fit) return { ...base, fitReason: 'no_data' };
+  // Chưa trừ được thất thoát (chưa có đoạn nguội) hoặc đun quá ít: hiện kèm chữ "tạm tính".
+  const provisional = !cool || cool.dT < SETTLED_SPAN_C;
   const out = { ...base, heatCapJK: round(fit.H, 0), lossWK: cool ? round(fit.k, 3) : null, fitProvisional: provisional };
   if (!isNum(massAvgG) || massAvgG < 50) return { ...out, fitReason: 'no_mass' };
   const mKg = massAvgG / 1000;
@@ -250,7 +191,6 @@ export function heatFitSummary(samples, { massAvgG = null, runs = [] } = {}) {
     ...out,
     cFit: round(c, 0),
     cFitErrPct: round(((c - WATER_C) / WATER_C) * 100, 1),
-    // Có đoạn nguội: nửa khoảng c giữa thất thoát thấp nhất và cao nhất. Đang đun: khoảng tin cậy ~95 % của phép khớp.
-    cFitUncert: cool ? round(cool.dH / mKg, 0) : isNum(fit.seH) ? round((fit.seH / mKg) * 2, 0) : null,
+    cFitUncert: cool ? round(cool.dH / mKg, 0) : null, // nửa khoảng c giữa thất thoát thấp nhất và cao nhất
   };
 }

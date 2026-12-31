@@ -25,7 +25,7 @@ test('nước càng nóng bay hơi càng nhanh', () => {
   assert.ok(gPerHour > 1 && gPerHour < 20, `${gPerHour} g/h`);
 });
 
-test('lần đo cộng dồn nước bay hơi; c đo dùng khối lượng trung bình và trừ nhiệt bay hơi', () => {
+test('lần đo cộng dồn nước bay hơi; c đo dùng khối lượng trung bình, không trừ nhiệt bay hơi ước tính', () => {
   const opts = { areaCm2: 84.6, k: EVAP_K_DEFAULT };
   let now = 0;
   let run = nextRun(null, { temperature_c: 30, power_w: 20, heater_on: true }, now, opts);
@@ -36,10 +36,8 @@ test('lần đo cộng dồn nước bay hơi; c đo dùng khối lượng trung
   assert.ok(run.evapKg > 0.0005 && run.evapKg < 0.01, `bay hơi ${run.evapKg * 1000} g`);
   const sample = mqttToSample({ temperature_c: 60, power_w: 20 }, { capMl: 1500, areaCm2: 84.6 }, run, now, 450);
   const ev = sample.ev;
-  const naive = Math.round(run.qe / ((450 / 1000) * 30));
-  const corrected = Math.round((run.qe - run.qEvap) / (((450 - ev / 2) / 1000) * 30));
-  assert.equal(sample.cw, corrected);
-  assert.ok(sample.cw < naive); // trừ nhiệt bay hơi thì c đo nhỏ hơn
+  assert.ok(sample.qv > 0);
+  assert.equal(sample.cw, Math.round(run.qe / (((450 - ev / 2) / 1000) * 30)));
 });
 
 test('nhập khối lượng sau khi đun: dùng lượng bay hơi cân được', () => {
@@ -47,6 +45,7 @@ test('nhập khối lượng sau khi đun: dùng lượng bay hơi cân được
   const est = energySummary([last], { now: 2, massG: 450 });
   assert.equal(est.evapSource, 'estimate');
   assert.equal(est.evapG, 2);
+  assert.equal(est.specificHeat, Math.round(60000 / (0.449 * 30))); // chưa cân lại: không trừ số ước tính
   const meas = energySummary([last], { now: 2, massG: 450, endG: 446 });
   assert.equal(meas.evapSource, 'measured');
   assert.equal(meas.evapG, 4);

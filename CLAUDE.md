@@ -106,7 +106,7 @@ Cần `secrets.h` thật mới biên dịch được (thiếu thì `#error "Chua
   khi đổi khối lượng nước lúc PTC tắt rồi bật lại, hoặc PTC tắt quá 15 phút (`NEW_RUN_OFF_MS`). Q tỏa = ∫P·dt (bỏ qua khoảng mất dữ liệu > 30 s).
 - `lib/heat.js`: **c đo = Q tỏa / (m·ΔT)**, `WATER_C = 4180`, chỉ tính khi ΔT ≥ 0,5 °C và nước ≥ 50 ml;
   sai số δ = (c − 4180)/4180. (Hiệu suất H đã bỏ, thay bằng c đo.)
-- `lib/heatfit.js` (**c hiệu chỉnh**, hiện chính trên web, app, trợ lý). Đang đun: c = ΣP/Σ(dT/dt)/m, chưa trừ thất thoát, ghi "tạm tính". Tắt PTC, nước qua
+- `lib/heatfit.js` (**c hiệu chỉnh**, hiện chính trên web, app, trợ lý). Đang đun: c = Q tỏa/(m·ΔT) (`heatRatio`), chưa trừ thất thoát, luôn ghi "tạm tính" (bản cũ ΣP/Σ(dT/dt) bỏ điểm dT/dt ≤ 0 nên c thấp giả tới 7 %: đừng dùng lại). Tắt PTC, nước qua
   đỉnh nhiệt độ ≥ 3 phút thì `lossRange`: chia đoạn nguội thành cửa sổ 2 phút (lệch 30 s), a = |dT/dt|/(T − T₀) từng cửa sổ, **lấy a = (cao nhất + thấp nhất)/2**, rồi
   H = Q tỏa/(ΔT tới đỉnh + a·∫(T − T₀)dt), k = H·a, c = (H − C_b)/m. Không trừ thêm bay hơi (a đã gồm). Tự bỏ đoạn nhiệt độ tụt ≥ 1 °C/30 s (đổ nước ra) và các
   cửa sổ đầu khi nước còn đang trộn. **Không được** tính thất thoát bằng Q tỏa − m·4180·ΔT (c luôn ra 4180, không còn là phép đo). C_b suy từ các lần đo chênh ≥ 150 g
@@ -114,7 +114,7 @@ Cần `secrets.h` thật mới biên dịch được (thiếu thì `#error "Chua
   đã bỏ vì đo thật ngày 30/12/2026 ra c_b = 860 sai, kéo c xuống 2738; xem lại ở tag v1.14.2. Số liệu hai lần đó: `test/fixtures/lan-do-30-12-2026.json` (c = 5283 và 4518).
 - `lib/evaporation.js`: ước tính nước bay hơi theo thời gian thực ṁ = K·A·(x_s(T nước) − x_kk) (x: độ ẩm tuyệt đối,
   không khí lấy theo T₀ với 60 % ẩm), nhiệt hơi mang đi L(T) = 2,501·10⁶ − 2370·T. `run.js` cộng dồn `ev` (g), `qv` (J);
-  **c đo = (Q tỏa − Q bay hơi) / (m_tb·ΔT)**, m_tb = m đầu − Δm/2. Nhập khối lượng cân lại sau khi đun (`POST /api/water/end`,
+  **c thô = Q tỏa / (m_tb·ΔT)**, m_tb = m đầu − Δm/2; chỉ trừ Q bay hơi khi đã cân lại nước, số ước tính chỉ để xem. Nhập khối lượng cân lại sau khi đun (`POST /api/water/end`,
   ô "Sau khi đun" ở trang Thí nghiệm) thì dùng Δm thật và tự chỉnh K (lưu `data/settings.json`). K mặc định là ước lượng.
 - `lib/service.js`: kho mẫu 24 h, chỉ trả số liệu tức thời khi ESP32 online (mô phỏng chỉ khi `SIMULATE=on`), **khối lượng nước nhập tay** (`setWaterMass`, lưu
   `data/settings.json`; **khối lượng chỉ lấy số cân nhập tay**; web không còn mực nước/thể tích (đã tháo HC-SR04), mô hình 3D vẽ mực nước từ khối lượng nhập (h = m/S); **bắt buộc có mới bật được PTC**, xem `missingInputs`), `runPoint` (số liệu tại mốc t), `device().wifi`.
@@ -136,7 +136,7 @@ markdown đậm/mã). Giao diện đã lược bớt chữ thừa — giữ gọ
 
 ```
 npm ci            # cài
-npm test          # 85 test
+npm test          # 86 test
 npm run typecheck
 npm run build     # typecheck + vite build ra dist/
 npm start         # chạy server (SIMULATE=on để chạy dữ liệu giả)

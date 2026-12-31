@@ -2,10 +2,10 @@
 
 Tải file `.apk` ở mục **Assets** bên dưới. Cần Android 7.0 trở lên và có Internet.
 
-**Có gì mới (v1.15.0)**
-- Trở lại cách đo cũ: chỉ cần nhập lượng nước rồi bật PTC, không còn bước hiệu chuẩn bình và nhập khối lượng bình.
-- Thất thoát nhiệt lấy trung bình của mức cao nhất và thấp nhất đo được lúc nước nguội. Tắt PTC xong hãy khuấy đều và để nguyên nước khoảng 5 phút.
-- ΔT tính tới đỉnh nhiệt độ sau khi tắt PTC. Đổ nước ra sau khi đo xong thì c vẫn giữ nguyên.
+**Có gì mới (v1.15.1)**
+- Sửa lỗi c và sai số bị âm giả lúc đang đun khi nước trộn không đều.
+- Lúc đang đun, c tính thẳng bằng Q tỏa / (m·ΔT) và ghi "tạm tính". Tắt PTC, khuấy đều, để nguội khoảng 5 phút thì có kết quả đã trừ thất thoát.
+- Không còn trừ nhiệt bay hơi ước tính vào c. Nước nóng chưa đều thì app nhắc khuấy.
 
 **Cài đặt**
 1. Mở file `.apk` trên điện thoại.

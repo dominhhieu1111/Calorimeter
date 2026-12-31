@@ -59,7 +59,7 @@ export function mqttToSample(data, vessel, run, now, manualG = null) {
   const h = isNum(data.level_cm) ? round(data.level_cm, 2) : pct === null ? null : round((pct / 100) * fullCm, 2);
   const t = data.temperature_c;
   const dT = isNum(t) && isNum(run.t0) ? t - run.t0 : null;
-  // Khối lượng nước giảm dần do bay hơi: dùng khối lượng trung bình của lần đo, và trừ nhiệt hơi nước mang đi.
+  // Khối lượng nước giảm dần do bay hơi: dùng khối lượng trung bình của lần đo. qv chỉ để xem, không trừ vào c.
   const evapG = (run.evapKg ?? 0) * 1000;
   const qv = run.qEvap ?? 0;
   // Khối lượng chỉ lấy số cân nhập tay; HC-SR04 chỉ đo chiều cao mực nước.
@@ -82,7 +82,7 @@ export function mqttToSample(data, vessel, run, now, manualG = null) {
     dEmpty: isNum(data.empty_cm) ? data.empty_cm : undefined,
     qe: round(run.qe, 1),
     qw: round(qw, 1),
-    cw: specificHeat(run.qe - qv, mass, dT),
+    cw: specificHeat(run.qe, mass, dT),
     ev: round(evapG, 2),
     qv: round(qv, 1),
     sec: Math.round((now - run.startTs) / 1000),

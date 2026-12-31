@@ -219,14 +219,18 @@ function Gauge({ value, reference }: { value: Num; reference: number }) {
 function fitHint(e: Energy): string {
   if (e.fitReason === 'no_mass') return 'Nhập lượng nước đã cân để tính c.';
   if (e.fitReason === 'unreliable') return 'Số liệu lần này chưa khớp (nước nóng không đều hoặc mất dữ liệu): khuấy đều, đun lâu hơn.';
-  if (!isNum(e.cFit)) return 'Đun ổn định ít nhất 4 phút, nhiệt độ tăng ≥ 0,5 °C thì có c hiệu chỉnh.';
+  if (!isNum(e.cFit)) return 'Đun ít nhất 3 phút, nhiệt độ tăng ≥ 0,5 °C thì có c.';
   if (isNum(e.coolWaitSec)) {
     return e.coolWaitSec > 0
       ? `Đã tắt PTC: khuấy đều, giữ nguyên nước, khoảng ${fmtDuration(e.coolWaitSec)} nữa sẽ trừ thất thoát.`
       : 'Nước còn nóng lên: khuấy đều, chờ nước bắt đầu nguội khoảng 3 phút để trừ thất thoát.';
   }
-  if (e.fitProvisional) return 'Tạm tính: đun thêm (đủ 5 phút, nhiệt độ tăng ≥ 3 °C) thì kết quả ổn định.';
-  if (!e.fitCoolUsed) return 'Tắt PTC rồi khuấy đều, đo tiếp khoảng 5 phút để trừ thất thoát.';
+  if (!e.fitCoolUsed) {
+    return isNum(e.qwJ) && isNum(e.qeJ) && e.qwJ > e.qeJ
+      ? 'Nước nóng chưa đều (đầu dò ở chỗ nóng hơn) nên c đang thấp: khuấy đều.'
+      : 'Tạm tính, chưa trừ thất thoát: tắt PTC rồi khuấy đều, đo tiếp khoảng 5 phút.';
+  }
+  if (e.fitProvisional) return 'Tạm tính: đun cho nhiệt độ tăng ≥ 3 °C thì kết quả chắc hơn.';
   if (!isNum(e.vesselJK)) return 'Đun thêm một lần với lượng nước chênh ≥ 150 g để trừ nhiệt dung của bình.';
   return 'Đã trừ thất thoát và nhiệt dung bình.';
 }
@@ -241,7 +245,7 @@ export function EnergyCard({ energy }: { energy: Energy }) {
       <Gauge value={hasFit ? energy.cFit! : energy.specificHeat} reference={energy.specificHeatRef ?? 4180} />
       <p className="gauge__label">
         {hasFit
-          ? <>c hiệu chỉnh{energy.fitProvisional ? ' (tạm tính)' : ''} ± {fmt(energy.cFitUncert, 0)} J/(kg·K) · sai số {fmt(energy.cFitErrPct, 1)} %</>
+          ? <>c hiệu chỉnh{energy.fitProvisional ? ' (tạm tính)' : ''}{isNum(energy.cFitUncert) ? ` ± ${fmt(energy.cFitUncert, 0)}` : ''} J/(kg·K) · sai số {fmt(energy.cFitErrPct, 1)} %</>
           : <>c thô, J/(kg·K) · sai số {fmt(energy.specificHeatErrPct, 1)} %</>}
       </p>
       <p className="gauge__hint">{fitHint(energy)}</p>

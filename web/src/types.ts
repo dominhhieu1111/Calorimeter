@@ -124,21 +124,20 @@ export interface Energy {
   // c hiệu chỉnh (server/lib/heatfit.js): khớp P = H·dT/dt + k·(T − T₀), c = (H − C_bình)/m
   cFit?: Num;
   cFitErrPct?: Num;
-  cFitUncert?: Num; // ± (khoảng tin cậy ~95 %)
+  cFitUncert?: Num; // ± nửa khoảng giữa thất thoát thấp nhất và cao nhất
   heatCapJK?: Num; // H
   lossWK?: Num; // k
   vesselJK?: Num; // C_bình, từ các lần đo khối lượng khác nhau
   vesselRuns?: number;
   cTwoMass?: Num;
-  fitHeatPoints?: number;
   fitCoolUsed?: boolean; // đã dùng đoạn nguội để bù thất thoát
   lossLowWK?: Num; // thất thoát thấp nhất / cao nhất đo được trong đoạn nguội; lossWK là trung bình của hai số
   lossHighWK?: Num;
   tPeak?: Num; // nhiệt độ đỉnh sau khi tắt PTC, ΔT tính tới đây
   lossFitJ?: Num; // nhiệt thất thoát từ lúc bật tới đỉnh
   coolWaitSec?: Num; // PTC đã tắt: còn bao nhiêu giây mới dùng được đoạn nguội
-  fitReason?: 'no_data' | 'short' | 'no_mass' | 'unreliable' | null;
-  fitProvisional?: boolean | null; // mới đun ít: c còn thay đổi
+  fitReason?: 'no_data' | 'no_mass' | 'unreliable' | null;
+  fitProvisional?: boolean | null; // chưa trừ được thất thoát hoặc đun quá ít
   runSeconds: Num;
   kWhRun: Num;
   kWh24h: Num;

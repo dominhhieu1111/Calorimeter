@@ -480,6 +480,7 @@ export class DashboardService {
     let ev = isNum(pick.ev) ? pick.ev : 0;
     let qv = isNum(pick.qv) ? pick.qv : 0;
     const { manualG, endG } = this.water;
+    let qvUsed = 0; // chỉ trừ nhiệt bay hơi khi đã cân lại nước
     if (isNum(manualG) && isNum(endG) && endG <= manualG && last.sec > 0) {
       const real = manualG - endG;
       if (isNum(last.ev) && last.ev > 0.05) {
@@ -490,6 +491,7 @@ export class DashboardService {
         ev = (real * pick.sec) / last.sec;
         qv = (ev / 1000) * latentHeat(isNum(pick.t) && isNum(pick.t0) ? (pick.t + pick.t0) / 2 : 40);
       }
+      qvUsed = qv;
     }
     const m0 = this.massFor(pick);
     const mass = isNum(m0) ? m0 - ev / 2 : null;
@@ -514,11 +516,11 @@ export class DashboardService {
         qe: pick.qe ?? null,
         qw: isNum(mass) && isNum(dT) ? round((mass / 1000) * WATER_C * dT, 1) : pick.qw ?? null,
         massG: isNum(mass) ? round(mass, 0) : null,
-        cw: specificHeat(isNum(pick.qe) ? pick.qe - qv : null, mass, dT),
+        cw: specificHeat(isNum(pick.qe) ? pick.qe - qvUsed : null, mass, dT),
         cFit: fitAt.cFit,
         cFitErrPct: fitAt.cFitErrPct,
         cFitProvisional: fitAt.fitProvisional,
-        cwUIt: specificHeat(isNum(qUIt) ? qUIt - qv : null, mass, dT),
+        cwUIt: specificHeat(isNum(qUIt) ? qUIt - qvUsed : null, mass, dT),
         evapG: round(ev, 1),
         qEvapJ: round(qv, 1),
         avgU: round(avgU, 3),

@@ -44,7 +44,8 @@ export function energySummary(samples, { now = Date.now(), massG = null, endG = 
   // Khối lượng trung bình trong lần đo (khối lượng đầu trừ nửa lượng bay hơi).
   const massAvg = isNum(mass) ? mass - ev / 2 : null;
   const qw = isNum(massAvg) && isNum(dT) ? (massAvg / 1000) * WATER_C * dT : null;
-  const qIn = isNum(qe) ? qe - (isNum(qv) ? qv : 0) : null;
+  // Chỉ trừ nhiệt bay hơi khi đã cân lại nước; số ước tính chưa kiểm chứng nên chỉ để xem.
+  const qIn = isNum(qe) ? qe - (evapSource === 'measured' && isNum(qv) ? qv : 0) : null;
   const cw = !last ? null : specificHeat(qIn, massAvg, dT);
 
   return {
