@@ -43,9 +43,9 @@ function saveRows(rows: SavedRow[]) {
 // CSV dùng dấu ; và dấu phẩy thập phân để Excel tiếng Việt mở đúng cột.
 function downloadCsv(rows: SavedRow[]) {
   const num = (v: Num, d: number) => (isNum(v) ? v.toFixed(d).replace('.', ',') : '');
-  const head = ['Lần đo bắt đầu', 'Mốc t (s)', 't PTC bật (s)', 'U (V)', 'I (A)', 'P (W)', 'T (°C)', 'ΔT (°C)',
+  const head = ['Lần đo bắt đầu', 'm nước (g)', 'Mốc t (s)', 't PTC bật (s)', 'U (V)', 'I (A)', 'P (W)', 'T (°C)', 'ΔT (°C)',
     'Q tỏa ∫P·dt (J)', 'Q = U·I·t (J)', 'Q thu (J)', 'c thô Q/(m·ΔT) (J/(kg·K))', 'Sai số c thô (%)', 'c hiệu chỉnh (J/(kg·K))', 'Sai số c hiệu chỉnh (%)'];
-  const lines = rows.map((r) => [clockSec(r.startTs), r.sec, r.onSec, num(r.u, 3), num(r.i, 4), num(r.p, 3), num(r.t, 2),
+  const lines = rows.map((r) => [clockSec(r.startTs), num(r.massG ?? null, 0), r.sec, r.onSec, num(r.u, 3), num(r.i, 4), num(r.p, 3), num(r.t, 2),
     num(r.dT, 2), num(r.qe, 1), num(r.qUIt, 1), num(r.qw, 1), num(r.cw, 0), num(cErr(r.cw), 1), num(r.cFit ?? null, 0), num(r.cFitErrPct ?? null, 1)].join(';'));
   const blob = new Blob(['﻿' + [head.join(';'), ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' });
   const url = URL.createObjectURL(blob);
@@ -202,7 +202,7 @@ export function RunCard({ data }: { data: Dashboard }) {
             <table>
               <thead>
                 <tr>
-                  <th scope="col">Lần đo</th><th scope="col">t</th><th scope="col">U (V)</th><th scope="col">I (A)</th>
+                  <th scope="col">Lần đo</th><th scope="col">m (g)</th><th scope="col">t</th><th scope="col">U (V)</th><th scope="col">I (A)</th>
                   <th scope="col">P (W)</th><th scope="col">T (°C)</th><th scope="col">ΔT</th>
                   <th scope="col">Q=U·I·t (kJ)</th><th scope="col">∫P·dt (kJ)</th><th scope="col">Q thu (kJ)</th><th scope="col">c</th><th scope="col">Sai số (%)</th>
                   <th scope="col"><span className="sr-only">Xoá</span></th>
@@ -212,6 +212,7 @@ export function RunCard({ data }: { data: Dashboard }) {
                 {rows.map((r) => (
                   <tr key={`${r.startTs}-${r.sec}`}>
                     <td className="mono">{clockSec(r.startTs)}</td>
+                    <td className="mono">{fmt(r.massG ?? null, 0)}</td>
                     <td className="mono">{fmtDuration(r.sec)}</td>
                     <td className="mono">{fmt(r.u, 2)}</td>
                     <td className="mono">{fmt(r.i, 3)}</td>

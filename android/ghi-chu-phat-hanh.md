@@ -2,7 +2,10 @@
 
 Tải file `.apk` ở mục **Assets** bên dưới. Cần Android 7.0 trở lên và có Internet.
 
-**Có gì mới (v1.15.2)**
+**Có gì mới (v1.15.3)**
+- Bảng mốc đã ghi và file CSV có thêm cột m: khối lượng nước (g) của từng lần đo.
+
+**Bản v1.15.2**
 - Máy chủ tự vào lại broker sau khi bị từ chối (hết hạn mức), danh sách mạng và số liệu tự hiện lại.
 - Khi broker MQTT (EMQX) hết hạn mức hoặc đang dừng, app báo đúng nguyên nhân ở thẻ Kết nối mạng, nút bật PTC và thanh trên cùng, không còn ghi nhầm là thiết bị offline.
 
