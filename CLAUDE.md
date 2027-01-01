@@ -100,6 +100,8 @@ Cần `secrets.h` thật mới biên dịch được (thiếu thì `#error "Chua
 
 ## Máy chủ (`server/`)
 
+- EMQX Serverless miễn phí (1 GB, 1 triệu phút kết nối/tháng): hết hạn mức thì broker trả `Server unavailable` (MQTT 5: `Quota exceeded`) cho mọi kết nối;
+  `reconnectOnConnackError: true` để máy chủ tự vào lại, `broker.refused` để web/app báo đúng nguyên nhân (`brokerIssue`).
 - `lib/mqtt.js`: nối EMQX, làm sạch bản tin data/status/wifi (chỉ giữ trường đã biết), `validateControl`
   (chỉ khoá `cmd`/`value`). `index.js` nối bridge → `service`.
 - `lib/run.js`: tắt PTC rồi bật lại vẫn là cùng **lần đo** (Q, ΔT, c cộng tiếp); lần đo mới khi bấm "Lần đo mới" (`POST /api/runs/new`),
@@ -136,7 +138,7 @@ markdown đậm/mã). Giao diện đã lược bớt chữ thừa — giữ gọ
 
 ```
 npm ci            # cài
-npm test          # 86 test
+npm test          # 87 test
 npm run typecheck
 npm run build     # typecheck + vite build ra dist/
 npm start         # chạy server (SIMULATE=on để chạy dữ liệu giả)

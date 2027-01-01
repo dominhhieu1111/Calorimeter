@@ -211,6 +211,7 @@ export function createMqttBridge(config, { logger = console, connect = mqtt.conn
     clean: true,
     keepalive: 30,
     reconnectPeriod: 5000,
+    reconnectOnConnackError: true, // mặc định bị broker từ chối một lần là thôi hẳn, hết hạn mức xong cũng không tự vào lại
     connectTimeout: 10000,
     resubscribe: false, // tự subscribe lại trong 'connect'
   });
@@ -234,7 +235,11 @@ export function createMqttBridge(config, { logger = console, connect = mqtt.conn
     bus.emit('broker', false);
   });
   // Thông báo lỗi của mqtt.js không chứa mật khẩu.
-  client.on('error', (err) => logger.error?.(`[mqtt] Lỗi: ${err.message}`));
+  client.on('error', (err) => {
+    logger.error?.(`[mqtt] Lỗi: ${err.message}`);
+    // CONNACK 3 "Server unavailable": EMQX Serverless trả mã này khi hết hạn mức tháng hoặc deployment đang dừng.
+    if (err.code === 3) bus.emit('broker', false, true);
+  });
 
   client.on('message', (topic, payload) => {
     if (topic === TOPICS.data) {

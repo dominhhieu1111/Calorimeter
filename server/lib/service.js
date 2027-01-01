@@ -36,7 +36,7 @@ export class DashboardService {
     this.run = null;
     this.forceNewRun = false; // người dùng bấm "Lần đo mới": bản tin kế tiếp bắt đầu lần đo mới
     this.newRunOnHeat = false; // đã đổi lượng nước lúc PTC tắt: lần bật PTC tới là lần đo mới
-    this.mqtt = { enabled: false, connected: false, deviceOnline: null, fw: null, statusAt: null };
+    this.mqtt = { enabled: false, connected: false, refused: false, deviceOnline: null, fw: null, statusAt: null };
     this.lastAck = null;
     this.wifi = null; // danh sách Wi-Fi thiết bị đã biết (binh_nuoc/wifi)
     // Khối lượng nước nhập tay (g), lưu cạnh file số liệu để còn sau khi khởi động lại.
@@ -204,9 +204,11 @@ export class DashboardService {
     this.wifi = wifi;
   }
 
-  setBroker(connected) {
+  // refused: broker còn chạy nhưng từ chối kết nối (hết hạn mức hoặc đang dừng).
+  setBroker(connected, refused = false) {
     this.mqtt.enabled = true;
     this.mqtt.connected = connected;
+    this.mqtt.refused = !connected && refused;
   }
 
   setDeviceStatus(status) {
@@ -343,7 +345,7 @@ export class DashboardService {
       rssi: last?.rssi ?? null,
       firmwareSlope: last?.slope ?? null,
       transport: this.mode === 'simulation' ? 'simulation' : last?.via === 'mqtt' ? 'mqtt' : last ? 'http' : null,
-      broker: this.mqtt.enabled ? { connected: this.mqtt.connected } : null,
+      broker: this.mqtt.enabled ? { connected: this.mqtt.connected, refused: this.mqtt.refused } : null,
       fw: this.mqtt.fw,
       uptimeSec: last?.uptime ?? null,
       vessel: { ...this.vessel },

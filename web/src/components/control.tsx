@@ -1,7 +1,7 @@
 // Điều khiển PTC qua MQTT + thẻ tình trạng (thiết bị, an toàn, tóm tắt AI).
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ApiError, sendControl, type ControlCommand } from '../api';
-import { fmt, fmtAgo, isNum } from '../format';
+import { brokerIssue, fmt, fmtAgo, isNum } from '../format';
 import { readPin, savePin } from '../pin';
 import type { Dashboard, MissingInput } from '../types';
 import { insightsSummary } from './assistant';
@@ -41,7 +41,6 @@ const MISSING: Record<MissingInput, string> = {
 };
 const NOT_READY: Record<string, string> = {
   mqtt_disabled: 'Máy chủ chưa nối MQTT: thêm MQTT_URL, MQTT_USERNAME, MQTT_PASSWORD trên Render.',
-  broker_offline: 'Máy chủ đang mất kết nối broker MQTT, tự thử lại mỗi 5 giây.',
   device_offline: 'ESP32 chưa gửi số liệu qua MQTT trong 10 giây qua.',
 };
 
@@ -164,7 +163,8 @@ export function ControlCard({ data, refresh }: { data: Dashboard; refresh: () =>
   // Thiếu chỉ số để tính c đo thì không cho bật (máy chủ cũng chặn); tắt thì lúc nào cũng được.
   const missing = control.missing ?? [];
   const cannotStart = !heaterOn && missing.length > 0;
-  const reason = !control.available ? NOT_READY.mqtt_disabled : !control.ready && control.reason ? NOT_READY[control.reason] : null;
+  const reason = !control.available ? NOT_READY.mqtt_disabled
+    : !control.ready && control.reason ? brokerIssue(data.device.broker) ?? NOT_READY[control.reason] : null;
 
   return (
     <Card id="dieu-khien" title="Điều khiển PTC" icon="power" className={`control-card ${heaterOn ? 'is-on' : ''}`}
@@ -241,7 +241,7 @@ export function StatusCard({ data, onAsk }: { data: Dashboard; onAsk: () => void
   const checks: { ok: boolean; label: string; title: string }[] = [
     { ok: !(isNum(t) && t >= 80), label: 'Nhiệt độ', title: isNum(t) ? `Ngắt PTC khi ≥ 85 °C, hiện ${fmt(t, 1)} °C` : 'Chưa có nhiệt độ' },
     { ok: live?.error !== 'temp_sensor' && isNum(t), label: 'DS18B20', title: isNum(t) ? 'Cảm biến nhiệt đọc bình thường' : 'Không đọc được, PTC bị khoá' },
-    { ok: d.online, label: 'Kết nối', title: d.online ? 'Kết nối ổn định' : 'Thiết bị offline: PTC tự tắt sau 60 s mất MQTT' },
+    { ok: d.online, label: 'Kết nối', title: d.online ? 'Kết nối ổn định' : brokerIssue(d.broker) ?? 'Thiết bị offline: PTC tự tắt sau 60 s mất MQTT' },
   ];
   const last = live?.safety ? SAFETY_TEXT[live.safety] ?? live.safety : null;
   const summary = insightsSummary(data).slice(0, 3);

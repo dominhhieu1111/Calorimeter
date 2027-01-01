@@ -310,3 +310,28 @@ test('tắt PTC rồi bật lại vẫn là cùng lần đo; lần mới khi b�
   assert.ok(svc.runPoint().run.startTs > third);
   assert.equal(svc.runPoint().point.t0, 26);
 });
+
+test('broker từ chối kết nối (EMQX hết hạn mức): báo refused, vào lại được thì hết', async () => {
+  const b = await Aedes.createBroker();
+  let blocked = true;
+  b.authenticate = (_client, _user, _pass, done) => (blocked ? done(Object.assign(new Error('quota'), { returnCode: 3 }), false) : done(null, true));
+  const srv = net.createServer(b.handle).listen(0);
+  await once(srv, 'listening');
+  const svc = new DashboardService({ store: new SampleStore(), simulate: 'off', logger: quiet });
+  svc.setBroker(false);
+  const connect = (url, opts) => mqtt.connect(url, { ...opts, reconnectPeriod: 50 });
+  const br = createMqttBridge(loadMqttConfig({ MQTT_URL: `mqtt://127.0.0.1:${srv.address().port}`, MQTT_USERNAME: 's', MQTT_PASSWORD: 'p' }), { logger: quiet, connect });
+  br.on('broker', (c, refused) => svc.setBroker(c, refused));
+  try {
+    assert.deepEqual(svc.device().broker, { connected: false, refused: false });
+    await waitUntil(() => svc.device().broker.refused);
+    assert.equal(svc.controlReady().reason, 'broker_offline');
+    blocked = false;
+    await waitUntil(() => svc.device().broker.connected);
+    assert.deepEqual(svc.device().broker, { connected: true, refused: false });
+  } finally {
+    await br.end();
+    await new Promise((r) => b.close(r));
+    srv.close();
+  }
+});

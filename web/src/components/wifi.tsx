@@ -1,7 +1,7 @@
 // Mục Kết nối mạng: danh sách Wi-Fi ESP32 đã biết (chỉ tên mạng), bấm để chuyển mạng.
 import { useState } from 'react';
 import { ApiError, sendControl, type ControlCommand } from '../api';
-import { fmtAgo, isNum } from '../format';
+import { brokerIssue, fmtAgo, isNum } from '../format';
 import { readPin, savePin } from '../pin';
 import type { Dashboard, WifiNet } from '../types';
 import { Icon } from './Icon';
@@ -72,6 +72,7 @@ export function WifiCard({ data }: { data: Dashboard }) {
     return (b.rssi ?? -999) - (a.rssi ?? -999);
   });
   const disabled = busy || !control.ready;
+  const issue = brokerIssue(data.device.broker);
 
   return (
     <Card id="ket-noi-mang" title="Kết nối mạng" icon="wifi" className="wifi-card"
@@ -81,7 +82,7 @@ export function WifiCard({ data }: { data: Dashboard }) {
         </button>
       }>
       {!wifi ? (
-        <div className="empty"><Icon name="info" /> Thiết bị chưa gửi danh sách Wi-Fi.</div>
+        <div className="empty"><Icon name="info" /> {issue ?? 'Thiết bị chưa gửi danh sách Wi-Fi.'}</div>
       ) : (
         <ul className="wifi-list" aria-label="Mạng Wi-Fi đã lưu trên thiết bị">
           {list.map((n) => {
@@ -113,7 +114,7 @@ export function WifiCard({ data }: { data: Dashboard }) {
         </form>
       )}
       <p className="muted wifi-note" role="status" aria-live="polite">
-        {msg ?? (!control.ready ? 'Thiết bị đang offline.' : wifi ? `Cập nhật ${fmtAgo((Date.now() - wifi.at) / 1000)}` : '')}
+        {msg ?? (!control.ready ? (issue ? (wifi ? issue : 'Có broker lại thì danh sách mạng tự hiện.') : 'Thiết bị đang offline.') : wifi ? `Cập nhật ${fmtAgo((Date.now() - wifi.at) / 1000)}` : '')}
       </p>
     </Card>
   );

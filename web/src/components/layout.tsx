@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { fmtAgo } from '../format';
+import { brokerIssue, fmtAgo } from '../format';
 import type { Dashboard } from '../types';
 import { Icon, type IconName } from './Icon';
 import { InstallButton } from './Install';
@@ -79,6 +79,9 @@ export function StatusPill({ data, stale }: { data: Dashboard | null; stale: boo
       </span>
     );
   }
+  if (device.broker && !device.broker.connected && !device.online) {
+    return <span className="pill pill--danger" title={brokerIssue(device.broker) ?? undefined}><span className="dot" aria-hidden="true" /> Mất broker</span>;
+  }
   if (device.mode === 'waiting') return <span className="pill pill--muted">Chưa kết nối ESP32</span>;
   return device.online ? (
     <span className="pill pill--success">
@@ -104,7 +107,7 @@ export function Topbar({ data, stale, onSearch, appTitle }: { data: Dashboard | 
         <span className="topbar__logo"><BrandMark size={22} /></span>
         <div className="topbar__hello">
           <p className="topbar__title">{appTitle ?? `${greeting()}, SETTIGATION`}</p>
-          <p className="topbar__sub">{data?.live ? `Cập nhật ${fmtAgo(data.live.ageSec)}` : 'Chờ ESP32 kết nối'}</p>
+          <p className="topbar__sub">{data?.live ? `Cập nhật ${fmtAgo(data.live.ageSec)}` : data && brokerIssue(data.device.broker) ? 'Mất kết nối broker MQTT' : 'Chờ ESP32 kết nối'}</p>
         </div>
       </div>
       {appTitle ? (

@@ -47,3 +47,12 @@ export function normalize(text: string): string {
 }
 
 export const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+
+// Máy chủ không vào được broker MQTT thì không nhận được gì từ ESP32, dù ESP32 vẫn có mạng.
+// null = broker bình thường.
+export function brokerIssue(broker: { connected: boolean; refused?: boolean } | null) {
+  if (!broker || broker.connected) return null;
+  return broker.refused
+    ? 'Broker EMQX từ chối kết nối: hết hạn mức tháng hoặc đang dừng. Vào cloud.emqx.com để bật lại.'
+    : 'Máy chủ đang mất kết nối broker MQTT, tự thử lại mỗi 5 giây.';
+}

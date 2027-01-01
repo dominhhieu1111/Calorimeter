@@ -195,7 +195,7 @@ export interface Device {
   rssi: Num;
   firmwareSlope: Num;
   transport: 'mqtt' | 'http' | 'simulation' | null;
-  broker: { connected: boolean } | null;
+  broker: { connected: boolean; refused?: boolean } | null;
   fw: string | null;
   uptimeSec: Num;
   vessel: Vessel;

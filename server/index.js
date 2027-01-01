@@ -43,7 +43,7 @@ let bridge = null;
 if (mqttConfig) {
   bridge = createMqttBridge(mqttConfig);
   service.setBroker(false);
-  bridge.on('broker', (connected) => service.setBroker(connected));
+  bridge.on('broker', (connected, refused) => service.setBroker(connected, refused));
   bridge.on('data', (data) => service.ingestMqtt(data));
   bridge.on('status', (status) => service.setDeviceStatus(status));
   bridge.on('wifi', (wifi) => service.setWifi(wifi));

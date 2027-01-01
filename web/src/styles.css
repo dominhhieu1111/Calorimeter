@@ -189,6 +189,7 @@ kbd {
   display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-radius: var(--radius-sm);
   background: var(--bg); color: var(--muted); font-size: 14px;
 }
+.empty svg { flex: none; }
 .all-clear { background: #E9F1E8; color: #2F5532; }
 
 /* ===================================================================== 3D */

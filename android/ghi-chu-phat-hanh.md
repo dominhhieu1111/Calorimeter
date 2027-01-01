@@ -2,7 +2,11 @@
 
 Tải file `.apk` ở mục **Assets** bên dưới. Cần Android 7.0 trở lên và có Internet.
 
-**Có gì mới (v1.15.1)**
+**Có gì mới (v1.15.2)**
+- Máy chủ tự vào lại broker sau khi bị từ chối (hết hạn mức), danh sách mạng và số liệu tự hiện lại.
+- Khi broker MQTT (EMQX) hết hạn mức hoặc đang dừng, app báo đúng nguyên nhân ở thẻ Kết nối mạng, nút bật PTC và thanh trên cùng, không còn ghi nhầm là thiết bị offline.
+
+**Bản v1.15.1**
 - Sửa lỗi c và sai số bị âm giả lúc đang đun khi nước trộn không đều.
 - Lúc đang đun, c tính thẳng bằng Q tỏa / (m·ΔT) và ghi "tạm tính". Tắt PTC, khuấy đều, để nguội khoảng 5 phút thì có kết quả đã trừ thất thoát.
 - Không còn trừ nhiệt bay hơi ước tính vào c. Nước nóng chưa đều thì app nhắc khuấy.
