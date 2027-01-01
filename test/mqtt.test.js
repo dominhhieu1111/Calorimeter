@@ -311,6 +311,39 @@ test('tắt PTC rồi bật lại vẫn là cùng lần đo; lần mới khi b�
   assert.equal(svc.runPoint().point.t0, 26);
 });
 
+test('mốc t = 0 là lúc PTC bật, không phải lúc bấm "Lần đo mới"', () => {
+  let clock = 9_000_000;
+  const svc = new DashboardService({ store: new SampleStore(), simulate: 'off', now: () => clock, logger: quiet }).start();
+  const base = { device_id: 'd', rssi: -60, heater_enabled: true, error: null, safety: null, voltage_v: 12, current_a: 3 };
+  const feed = (on, n, t) => {
+    for (let k = 0; k < n; k++) {
+      svc.ingestMqtt({ ...base, heater_on: on, power_w: on ? 36 : 0, temperature_c: t });
+      clock += 10000;
+    }
+  };
+  feed(true, 6, 40); // lần đo trước
+  feed(false, 2, 40);
+  svc.requestNewRun();
+  feed(false, 14, 30.5); // chờ 140 s mới bật PTC
+  const waiting = svc.runPoint().run;
+  assert.equal(waiting.onSec, 0);
+  assert.equal(waiting.heater, false);
+
+  const onAt = clock;
+  feed(true, 13, 31); // bật 120 s
+  const { run, point } = svc.runPoint();
+  assert.equal(run.startTs, onAt);
+  assert.equal(run.t0, 31); // T0 lấy lúc PTC bật
+  assert.equal(point.sec, 120);
+  assert.equal(point.onSec, 120);
+  assert.equal(point.qe, 36 * 120);
+
+  // Tắt giữa chừng rồi bật lại: mốc t vẫn tính từ lần bật đầu.
+  feed(false, 3, 33);
+  feed(true, 2, 33);
+  assert.equal(svc.runPoint().run.startTs, onAt);
+});
+
 test('broker từ chối kết nối (EMQX hết hạn mức): báo refused, vào lại được thì hết', async () => {
   const b = await Aedes.createBroker();
   let blocked = true;

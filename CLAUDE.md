@@ -105,7 +105,7 @@ Cần `secrets.h` thật mới biên dịch được (thiếu thì `#error "Chua
 - `lib/mqtt.js`: nối EMQX, làm sạch bản tin data/status/wifi (chỉ giữ trường đã biết), `validateControl`
   (chỉ khoá `cmd`/`value`). `index.js` nối bridge → `service`.
 - `lib/run.js`: tắt PTC rồi bật lại vẫn là cùng **lần đo** (Q, ΔT, c cộng tiếp); lần đo mới khi bấm "Lần đo mới" (`POST /api/runs/new`),
-  khi đổi khối lượng nước lúc PTC tắt rồi bật lại, hoặc PTC tắt quá 15 phút (`NEW_RUN_OFF_MS`). Q tỏa = ∫P·dt (bỏ qua khoảng mất dữ liệu > 30 s).
+  khi đổi khối lượng nước lúc PTC tắt rồi bật lại, hoặc PTC tắt quá 15 phút (`NEW_RUN_OFF_MS`). **Mốc t = 0 và T₀ lấy lúc PTC bật lần đầu**, không phải lúc bấm nút (`runWaiting`: web hiện "Chờ bật PTC"). Q tỏa = ∫P·dt (bỏ qua khoảng mất dữ liệu > 30 s).
 - `lib/heat.js`: **c đo = Q tỏa / (m·ΔT)**, `WATER_C = 4180`, chỉ tính khi ΔT ≥ 0,5 °C và nước ≥ 50 ml;
   sai số δ = (c − 4180)/4180. (Hiệu suất H đã bỏ, thay bằng c đo.)
 - `lib/heatfit.js` (**c hiệu chỉnh**, hiện chính trên web, app, trợ lý). Đang đun: c = Q tỏa/(m·ΔT) (`heatRatio`), chưa trừ thất thoát, luôn ghi "tạm tính" (bản cũ ΣP/Σ(dT/dt) bỏ điểm dT/dt ≤ 0 nên c thấp giả tới 7 %: đừng dùng lại). Tắt PTC, nước qua
@@ -138,7 +138,7 @@ markdown đậm/mã). Giao diện đã lược bớt chữ thừa — giữ gọ
 
 ```
 npm ci            # cài
-npm test          # 87 test
+npm test          # 88 test
 npm run typecheck
 npm run build     # typecheck + vite build ra dist/
 npm start         # chạy server (SIMULATE=on để chạy dữ liệu giả)

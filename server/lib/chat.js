@@ -174,6 +174,7 @@ export function localReply(intent, ctx) {
       const run = ctx.run?.run;
       const pt = ctx.run?.point;
       if (!run || !pt) return 'Chưa có lần đo nào. Bật PTC để bắt đầu (t = 0); tắt rồi bật lại vẫn là cùng lần đo, thay nước thì bấm "Lần đo mới".';
+      if (run.onSec === 0 && run.heater === false) return 'Lần đo mới đang chờ: bật PTC thì mốc t bắt đầu từ 0.';
       return `Lần đo hiện tại bắt đầu lúc ${clock(run.startTs)}, đã chạy ${duration(run.durationSec)}, PTC bật ${duration(run.onSec ?? pt.onSec)}${tag}. ` +
         `Ū = ${f(pt.avgU, 2)} V, Ī = ${f(pt.avgI, 3)} A → Q = Ū·Ī·t = ${f(kJ(pt.qUIt), 2)} kJ; Q tỏa = ${f(kJ(pt.qe), 2)} kJ; ` +
         `ΔT = ${f(pt.dT, 2)} °C. Muốn lấy số liệu tại một mốc cụ thể, mở trang Thí nghiệm → Khung thời gian chạy.`;

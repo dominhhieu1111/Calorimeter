@@ -2,7 +2,10 @@
 
 Tải file `.apk` ở mục **Assets** bên dưới. Cần Android 7.0 trở lên và có Internet.
 
-**Có gì mới (v1.15.3)**
+**Có gì mới (v1.15.4)**
+- Mốc t bắt đầu từ 0 đúng lúc PTC bật, không còn tính từ lúc bấm "Lần đo mới". T₀ cũng lấy lúc PTC bật. Chưa bật PTC thì app hiện "Chờ bật PTC".
+
+**Bản v1.15.3**
 - Bảng mốc đã ghi và file CSV có thêm cột m: khối lượng nước (g) của từng lần đo.
 
 **Bản v1.15.2**

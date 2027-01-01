@@ -105,6 +105,9 @@ export function RunCard({ data }: { data: Dashboard }) {
       .sort((a, b) => a.startTs - b.startTs || a.sec - b.sec));
   };
 
+  // Chưa bật PTC lần nào trong lần đo này: chưa tính giờ, t = 0 là lúc PTC bật.
+  const waiting = run?.heater === false && run.onSec === 0;
+
   const heaterLabel = run?.heater == null ? null : run.heater ? 'PTC ĐANG BẬT' : 'PTC ĐÃ TẮT';
 
   // Tắt rồi bật lại PTC vẫn là cùng một lần đo; thay nước thì bấm nút này (hoặc nhập lượng nước mới).
@@ -119,7 +122,7 @@ export function RunCard({ data }: { data: Dashboard }) {
     try {
       await startNewRun(pin);
       if (pin) savePin(pin);
-      setNewMsg('Đã bắt đầu lần đo mới.');
+      setNewMsg('Đã sẵn sàng lần đo mới.');
     } catch (err) {
       if (err instanceof ApiError && err.code === 'invalid_control_pin') savePin(null);
       setNewMsg(err instanceof ApiError ? err.message : 'Không gửi được.');
@@ -138,10 +141,12 @@ export function RunCard({ data }: { data: Dashboard }) {
 
       {!run ? (
         <div className="empty"><Icon name="info" /> {error ?? 'Chưa có lần đo nào. Bật PTC để bắt đầu.'}</div>
+      ) : waiting ? (
+        <div className="empty"><Icon name="info" /> Chờ bật PTC. Mốc t tính từ 0 lúc PTC bật.</div>
       ) : (
         <>
           <dl className="stats run-head">
-            <div><dt>Bắt đầu lúc</dt><dd className="mono">{clockSec(run.startTs)}</dd></div>
+            <div><dt>PTC bật lúc</dt><dd className="mono">{clockSec(run.startTs)}</dd></div>
             <div><dt>Đã chạy</dt><dd className="mono">{fmtDuration(run.durationSec)}</dd></div>
             <div><dt>Thời gian PTC bật</dt><dd className="mono">{fmtDuration(run.onSec)}</dd></div>
             <div><dt>T₀ ban đầu</dt><dd className="mono">{fmt(run.t0, 2)} <small>°C</small></dd></div>

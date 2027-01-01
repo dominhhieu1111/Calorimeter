@@ -4,6 +4,7 @@
 // Tắt PTC giữa chừng (để khuấy, xem số) rồi bật lại vẫn là cùng một lần đo: Q tỏa, ΔT, c cộng tiếp.
 // Lần đo mới bắt đầu khi: người dùng bấm "Lần đo mới" (opts.forceNew), hoặc PTC bật lại sau khi đã đổi
 // khối lượng nước (opts.newOnHeat), hoặc PTC bật lại sau khi tắt quá NEW_RUN_OFF_MS (coi như đã thay nước).
+// Mốc t = 0 là lúc PTC bật lần đầu: bấm "Lần đo mới" mà chưa bật PTC thì lần đo còn chờ (runWaiting).
 import { evapRate, latentHeat } from './evaporation.js';
 import { specificHeat, WATER_C } from './heat.js';
 import { isNum, round } from './stats.js';
@@ -11,12 +12,15 @@ import { isNum, round } from './stats.js';
 const MAX_GAP_MS = 30000; // mất dữ liệu lâu hơn thì không tích phân qua khoảng trống
 export const NEW_RUN_OFF_MS = 15 * 60000; // PTC tắt lâu hơn thế rồi bật lại: lần đo mới
 
+// Lần đo chưa bật PTC lần nào: chưa tính giờ.
+export const runWaiting = (run) => Boolean(run) && !run.heater && !(run.onMs > 0);
+
 // Bản tin này có bắt đầu lần đo mới không (để lưu kết quả lần cũ trước).
 export function startsNewRun(run, data, now, opts = {}) {
   if (!run || opts.forceNew) return true;
   const heater = Boolean(data.heater_on);
   if (!heater || run.heater) return false;
-  if (opts.newOnHeat) return true;
+  if (opts.newOnHeat || runWaiting(run)) return true;
   return isNum(run.offTs) && now - run.offTs > NEW_RUN_OFF_MS;
 }
 
