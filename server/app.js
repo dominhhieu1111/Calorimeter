@@ -312,6 +312,10 @@ export function createApp({ service, env = process.env, logger = console, distDi
         res.sendFile(path.join(distDir, file));
       });
     }
+    app.get('/cai-dat', (req, res) => {
+      res.setHeader('Cache-Control', 'no-cache');
+      res.sendFile(path.join(distDir, 'cai-dat.html'));
+    });
     app.use(express.static(distDir, { index: false, maxAge: '1h' }));
     app.get('*', (req, res) => {
       res.setHeader('Cache-Control', 'no-cache');

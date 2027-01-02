@@ -25,8 +25,10 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(VERSION).then((cache) => cache.put('/', copy));
+          if (url.pathname === '/') { // không để trang khác (/cai-dat) đè lên khung app đã lưu
+            const copy = res.clone();
+            caches.open(VERSION).then((cache) => cache.put('/', copy));
+          }
           return res;
         })
         .catch(() => caches.match('/')),

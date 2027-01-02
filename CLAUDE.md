@@ -134,11 +134,15 @@ Cần `secrets.h` thật mới biên dịch được (thiếu thì `#error "Chua
 bảng mốc, CSV; biểu đồ; `EnergyCard` c hiệu chỉnh + c thô, k, C_bình), **Phân tích AI** (trang Mực nước và phần hiệu chuẩn đã bỏ cùng HC-SR04). Trợ lý AI: `assistant.tsx` (hiện
 markdown đậm/mã). Giao diện đã lược bớt chữ thừa — giữ gọn khi sửa. Service worker cache tĩnh, không cache `/api`.
 
+**Trang cài ứng dụng `/cai-dat`** (`web/cai-dat.html`, `web/src/cai-dat.ts`, `.css`): mã QR `web/public/qr-cai-dat.png` chứa cố định địa chỉ
+`https://binh-nhiet-luong-ke-fgrj.onrender.com/cai-dat`; đổi tên miền thì phải tạo lại ảnh QR. Nút tải APK trỏ `releases/latest/download/NhietLuongKe-AIoT.apk`
+(file tên cố định do `release-app.yml` đưa lên kèm file có số phiên bản).
+
 ## Lệnh
 
 ```
 npm ci            # cài
-npm test          # 88 test
+npm test          # 89 test
 npm run typecheck
 npm run build     # typecheck + vite build ra dist/
 npm start         # chạy server (SIMULATE=on để chạy dữ liệu giả)

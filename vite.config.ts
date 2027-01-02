@@ -10,6 +10,7 @@ export default defineConfig({
     target: 'es2020',
     chunkSizeWarningLimit: 700,
     rollupOptions: {
+      input: { index: 'web/index.html', 'cai-dat': 'web/cai-dat.html' },
       output: {
         manualChunks: { three: ['three'] },
       },

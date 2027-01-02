@@ -2,7 +2,10 @@
 
 Tải file `.apk` ở mục **Assets** bên dưới. Cần Android 7.0 trở lên và có Internet.
 
-**Có gì mới (v1.15.4)**
+**Có gì mới (v1.15.5)**
+- Có trang cài ứng dụng kèm mã QR: https://binh-nhiet-luong-ke-fgrj.onrender.com/cai-dat (Android, iPhone, máy tính).
+
+**Bản v1.15.4**
 - Mốc t bắt đầu từ 0 đúng lúc PTC bật, không còn tính từ lúc bấm "Lần đo mới". T₀ cũng lấy lúc PTC bật. Chưa bật PTC thì app hiện "Chờ bật PTC".
 
 **Bản v1.15.3**

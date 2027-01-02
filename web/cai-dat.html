@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="description" content="Cài ứng dụng Nhiệt lượng kế trên Android, iPhone, iPad và máy tính." />
+    <meta name="theme-color" content="#F2EFE9" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Nhiệt lượng kế" />
+    <title>Cài ứng dụng Nhiệt lượng kế</title>
+  </head>
+  <body>
+    <main>
+      <header>
+        <img src="/icons/icon-192.png" alt="" width="72" height="72" />
+        <h1>Cài ứng dụng Nhiệt lượng kế</h1>
+        <p>Xem nhiệt độ, công suất và nhiệt dung riêng của nước ngay trên điện thoại hoặc máy tính.</p>
+        <a class="link" href="/">Dùng trên web, không cần cài</a>
+      </header>
+
+      <figure>
+        <img src="/qr-cai-dat.png" alt="Mã QR mở trang cài ứng dụng" width="280" height="280" />
+        <figcaption>Quét bằng camera điện thoại để mở trang này</figcaption>
+        <a class="link" href="/qr-cai-dat.png" download="QR-cai-app-Nhiet-luong-ke.png">Tải ảnh QR</a>
+      </figure>
+
+      <div class="ways">
+        <section id="android">
+          <h2>Android</h2>
+          <a class="btn" href="https://github.com/dominhhieu1111/Calorimeter/releases/latest/download/NhietLuongKe-AIoT.apk">Tải app (.apk)</a>
+          <ol>
+            <li>Mở file vừa tải.</li>
+            <li>Máy hỏi thì cho phép <b>cài ứng dụng từ nguồn này</b>. Play Protect có thể cảnh báo vì app không có trên CH Play.</li>
+            <li>Bấm <b>Cài đặt</b>. Đã có bản cũ thì gỡ bản cũ trước.</li>
+          </ol>
+        </section>
+        <section id="ios">
+          <h2>iPhone, iPad</h2>
+          <ol>
+            <li>Mở trang này bằng <b>Safari</b>.</li>
+            <li>Bấm nút <b>Chia sẻ</b>, chọn <b>Thêm vào MH chính</b>.</li>
+            <li>Bấm <b>Thêm</b>.</li>
+          </ol>
+        </section>
+        <section id="pc">
+          <h2>Máy tính</h2>
+          <button class="btn" id="install" type="button" hidden>Cài lên máy tính</button>
+          <ol>
+            <li>Mở trang này bằng <b>Chrome</b> hoặc <b>Edge</b>.</li>
+            <li>Bấm biểu tượng <b>cài đặt</b> ở cuối thanh địa chỉ.</li>
+            <li>Bấm <b>Cài đặt</b>.</li>
+          </ol>
+        </section>
+      </div>
+      <p class="note">Quét bằng Zalo hoặc Facebook mà không tải được: mở lại trang bằng Chrome hoặc Safari. Lần đầu mở app có thể chờ tới 1 phút.</p>
+    </main>
+    <script type="module" src="/src/cai-dat.ts"></script>
+  </body>
+</html>

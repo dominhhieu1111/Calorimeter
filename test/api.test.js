@@ -175,3 +175,21 @@ test('POST /api/water: nhập tay khối lượng nước để tính c đo, lư
   res = await post('/water', { g: null });
   assert.equal((await res.json()).water.manualG, null);
 });
+
+test('GET /cai-dat trả trang cài ứng dụng, đường dẫn khác vẫn trả bảng điều khiển', async () => {
+  const distDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nlk-dist-'));
+  fs.writeFileSync(path.join(distDir, 'index.html'), 'bang-dieu-khien');
+  fs.writeFileSync(path.join(distDir, 'cai-dat.html'), 'trang-cai-dat');
+  const web = createApp({ service, env: { NODE_ENV: 'test' }, logger: quiet, distDir }).listen(0);
+  try {
+    await new Promise((resolve) => web.once('listening', resolve));
+    const url = `http://127.0.0.1:${web.address().port}`;
+    const res = await fetch(`${url}/cai-dat`);
+    assert.equal(await res.text(), 'trang-cai-dat');
+    assert.equal(res.headers.get('cache-control'), 'no-cache'); // trang trỏ tới file có mã băm, không được giữ bản cũ
+    assert.equal(await (await fetch(`${url}/thi-nghiem`)).text(), 'bang-dieu-khien');
+  } finally {
+    web.close();
+    fs.rmSync(distDir, { recursive: true, force: true });
+  }
+});
